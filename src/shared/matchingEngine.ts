@@ -19,6 +19,10 @@ export interface RouteCandidate {
   minBookingKg: number;
   isNegotiable: boolean;
   routeDistanceKm: number;
+  corridorStops?: string[] | null;
+  isRecurringWeekly?: boolean;
+  recurringDays?: string[] | null;
+  estimatedFuelSavedNpr?: number;
   status: string;
   vehicle: {
     id: number;
@@ -163,13 +167,37 @@ function daysBetween(dateA: string, dateB: string): number {
   return Math.round((b - a) / (1000 * 60 * 60 * 24));
 }
 
-function isAlongCorridor(routeFrom: string, routeTo: string, pickup: string, delivery: string): boolean {
+function isAlongCorridor(
+  routeFrom: string,
+  routeTo: string,
+  pickup: string,
+  delivery: string,
+  customStops?: string[] | null
+): boolean {
   const key = `${routeFrom}-${routeTo}`;
-  const waypoints = CORRIDOR_WAYPOINTS[key];
+  const waypoints =
+    customStops && customStops.length >= 2
+      ? [routeFrom, ...customStops.filter((s) => s !== routeFrom && s !== routeTo), routeTo]
+      : CORRIDOR_WAYPOINTS[key];
   if (!waypoints) return false;
   const pIdx = waypoints.findIndex((w) => w.toLowerCase().includes(pickup.toLowerCase().split(' ')[0]));
   const dIdx = waypoints.findIndex((w) => w.toLowerCase().includes(delivery.toLowerCase().split(' ')[0]));
   return pIdx !== -1 && dIdx !== -1 && pIdx < dIdx;
+}
+
+export function estimateDeadheadSavings(distanceKm: number, vehicleType = 'medium_truck'): {
+  fuelLitresSaved: number;
+  fuelCostSavedNpr: number;
+  co2KgSaved: number;
+} {
+  const kmPerLitre = vehicleType === 'heavy_truck' ? 3.5 : vehicleType === 'pickup' ? 9.5 : 5.5;
+  const dieselPriceNpr = 160;
+  const fuelLitresSaved = Math.round((distanceKm / kmPerLitre) * 0.65);
+  return {
+    fuelLitresSaved,
+    fuelCostSavedNpr: fuelLitresSaved * dieselPriceNpr,
+    co2KgSaved: Math.round(fuelLitresSaved * 2.68),
+  };
 }
 
 export function evaluateMatch(route: RouteCandidate, cargo: CargoCandidate): MatchResult {
@@ -245,13 +273,13 @@ export function evaluateMatch(route: RouteCandidate, cargo: CargoCandidate): Mat
   if (p === rOrig && d === rDest) {
     routeScore = 30;
     isReturnLegMatch = true;
-  } else if (isAlongCorridor(route.returnOriginCity, route.returnDestinationCity, cargo.pickupCity, cargo.deliveryCity)) {
+  } else if (isAlongCorridor(route.returnOriginCity, route.returnDestinationCity, cargo.pickupCity, cargo.deliveryCity, route.corridorStops)) {
     routeScore = 24;
     isReturnLegMatch = true;
   } else if (p === oOrig && d === oDest) {
     routeScore = 25;
     isReturnLegMatch = false;
-  } else if (isAlongCorridor(route.originCity, route.destinationCity, cargo.pickupCity, cargo.deliveryCity)) {
+  } else if (isAlongCorridor(route.originCity, route.destinationCity, cargo.pickupCity, cargo.deliveryCity, route.corridorStops)) {
     routeScore = 19;
     isReturnLegMatch = false;
   } else {

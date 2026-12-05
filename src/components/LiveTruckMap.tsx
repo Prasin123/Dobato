@@ -96,7 +96,6 @@ function RoutePolylines({
   const polylinesRef = useRef<google.maps.Polyline[]>([]);
 
   useEffect(() => {
-    // Clear existing polylines
     polylinesRef.current.forEach((p) => p.setMap(null));
     polylinesRef.current = [];
 
@@ -110,7 +109,6 @@ function RoutePolylines({
       const isActive = trip.id === activeTripId;
 
       if (isActive) {
-        // Subtle outer halo line for high contrast on terrain/road tiles
         const halo = new mapsLib.Polyline({
           path,
           map,
@@ -161,7 +159,6 @@ function CameraController({
   const map = useMap();
   const lastPanAtRef = useRef<number>(0);
 
-  // Sync tilt and reset heading cleanly on 3D/2D toggle
   useEffect(() => {
     if (!map) return;
     map.setTilt(is3D ? 45 : 0);
@@ -172,7 +169,6 @@ function CameraController({
     }
   }, [map, is3D]);
 
-  // Turn off auto-follow if the user manually pans the map
   useEffect(() => {
     if (!map) return;
     const listener = map.addListener('dragstart', () => {
@@ -183,7 +179,6 @@ function CameraController({
     };
   }, [map, onUserDrag]);
 
-  // Fit active route bounds when activeTripId switches
   useEffect(() => {
     if (!map || !activePos || activePos.pathCoords.length < 2) return;
     const bounds = new google.maps.LatLngBounds();
@@ -191,7 +186,6 @@ function CameraController({
     map.fitBounds(bounds, { top: 48, right: 48, bottom: 48, left: 48 });
   }, [map, activeTripId]);
 
-  // Smoothly track moving truck while followTruck is enabled
   useEffect(() => {
     if (!map || !followTruck || !activePos) return;
     const now = Date.now();
@@ -244,19 +238,19 @@ function TruckMarkerWithInfo({
               <span
                 className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
                   trip.approvalStatus === 'Approved'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-800'
+                    ? 'bg-emerald-100 text-emerald-900'
+                    : 'bg-amber-100 text-amber-900'
                 }`}
               >
                 {trip.approvalStatus}
               </span>
             </div>
-            <div className="text-xs font-semibold text-slate-900">{trip.label}</div>
-            <div className="text-[11px] text-slate-600">{pos.currentSegment}</div>
-            <div className="text-[11px] font-mono text-slate-700">
+            <div className="text-xs font-semibold text-slate-950">{trip.label}</div>
+            <div className="text-[11px] text-slate-700">{pos.currentSegment}</div>
+            <div className="text-[11px] font-mono text-slate-800">
               {pos.speedKmh} km/h · {pos.progressPct}% · {pos.etaText}
             </div>
-            <div className="text-[11px] text-slate-500">{trip.approvalSummary}</div>
+            <div className="text-[11px] text-slate-600">{trip.approvalSummary}</div>
           </div>
         </InfoWindow>
       )}
@@ -311,7 +305,6 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
     return set;
   }, [activeTrip]);
 
-  // Fallback to NepalRouteMap if API key is unavailable
   if (!HAS_MAPS_KEY) {
     return (
       <NepalRouteMap
@@ -328,12 +321,12 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
   }
 
   return (
-    <div className="rounded-2xl overflow-hidden border border-slate-200 bg-white shadow-sm">
-      {/* Map Controls Toolbar */}
-      <div className="px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+    <div className="glass-panel rounded-2xl overflow-hidden">
+      {/* Obsidian Liquid Glass Map Controls Toolbar */}
+      <div className="glass-dark rounded-none border-x-0 border-t-0 px-4 py-2.5 text-white flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <Navigation className="w-4 h-4 text-teal-400 shrink-0" />
-          <span className="text-xs font-semibold truncate">
+          <Navigation className="w-4 h-4 text-teal-300 shrink-0" />
+          <span className="text-xs font-semibold truncate text-white">
             {activeTrip ? activeTrip.label : 'Dobato Live Route Visualizer'}
           </span>
           {activeTrip && (
@@ -347,7 +340,7 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
           <button
             type="button"
             onClick={onTogglePlay}
-            className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-medium inline-flex items-center gap-1 transition-colors"
+            className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white inline-flex items-center gap-1 transition-colors"
           >
             {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
             <span>{isPlaying ? 'Pause' : 'Drive'}</span>
@@ -356,7 +349,7 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
           <button
             type="button"
             onClick={onToggleSpeed}
-            className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-xs font-mono font-semibold transition-colors"
+            className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-mono font-semibold text-white transition-colors"
           >
             {speedMultiplier}x
           </button>
@@ -364,8 +357,10 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
           <button
             type="button"
             onClick={() => setIs3D((prev) => !prev)}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
-              is3D ? 'bg-teal-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
+              is3D
+                ? 'bg-teal-600 text-white border-teal-400'
+                : 'bg-white/10 hover:bg-white/20 text-slate-100 border-white/15'
             }`}
           >
             {is3D ? '2D Top' : '3D Tilt'}
@@ -374,8 +369,10 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
           <button
             type="button"
             onClick={() => setFollowTruck((prev) => !prev)}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 transition-colors ${
-              followTruck ? 'bg-teal-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border inline-flex items-center gap-1 transition-colors ${
+              followTruck
+                ? 'bg-teal-600 text-white border-teal-400'
+                : 'bg-white/10 hover:bg-white/20 text-slate-100 border-white/15'
             }`}
           >
             <Compass className="w-3 h-3" />
@@ -384,7 +381,7 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
         </div>
       </div>
 
-      {/* Explicit Height Google Map Canvas (CF2 + CF9 + Mandatory Attribution) */}
+      {/* Crisp Google Map Canvas */}
       <div className={`relative w-full ${heightClass}`}>
         <GoogleMap
           mapId="DEMO_MAP_ID"
@@ -423,17 +420,17 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
               >
                 <div className="flex flex-col items-center pointer-events-none select-none">
                   <div
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shadow-sm border whitespace-nowrap ${
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold shadow-sm border whitespace-nowrap backdrop-blur-md ${
                       onActiveRoute
-                        ? 'bg-white text-slate-900 border-teal-600'
-                        : 'bg-white/90 text-slate-600 border-slate-300'
+                        ? 'bg-white/95 text-slate-950 border-teal-700'
+                        : 'bg-white/85 text-slate-800 border-slate-300'
                     }`}
                   >
                     {stop.name}
                   </div>
                   <div
                     className={`w-2.5 h-2.5 rounded-full border-2 border-white shadow mt-0.5 ${
-                      onActiveRoute ? 'bg-teal-600' : 'bg-slate-400'
+                      onActiveRoute ? 'bg-teal-600' : 'bg-slate-500'
                     }`}
                   />
                 </div>
@@ -465,8 +462,8 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
         </GoogleMap>
       </div>
 
-      {/* Trip Selector & Telemetry Footer */}
-      <div className="bg-slate-50 border-t border-slate-200 p-4 space-y-3">
+      {/* Liquid Glass Trip Selector & Telemetry Footer */}
+      <div className="glass-panel-subtle border-x-0 border-b-0 p-4 space-y-3">
         {trips.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5">
             {trips.map((tr) => {
@@ -479,10 +476,10 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
                     onSelectTrip(tr.id);
                     setOpenInfoTripId(null);
                   }}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium border transition-colors ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors ${
                     selected
-                      ? 'bg-teal-700 text-white border-teal-700'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                      ? 'bg-teal-700 text-white border-teal-700 shadow-sm'
+                      : 'bg-white/80 text-slate-800 border-slate-300/80 hover:bg-white'
                   }`}
                 >
                   <span className="font-mono font-semibold mr-1.5">{tr.plateNumber}</span>
@@ -497,20 +494,20 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex flex-wrap items-center gap-3">
-                <span className="font-semibold text-slate-900">{activePos.currentSegment}</span>
-                <span className="inline-flex items-center gap-1 font-mono text-slate-700">
+                <span className="font-semibold text-slate-950">{activePos.currentSegment}</span>
+                <span className="inline-flex items-center gap-1 font-mono text-slate-800 font-medium">
                   <Gauge className="w-3.5 h-3.5 text-teal-700" />
                   {activePos.speedKmh} km/h
                 </span>
                 <span
                   className={`font-semibold ${
-                    activePos.approvalStatus === 'Approved' ? 'text-emerald-700' : 'text-amber-700'
+                    activePos.approvalStatus === 'Approved' ? 'text-teal-800' : 'text-amber-800'
                   }`}
                 >
                   {activePos.approvalSummary}
                 </span>
               </div>
-              <div className="flex items-center gap-3 font-mono text-slate-700">
+              <div className="flex items-center gap-3 font-mono text-slate-800 font-medium">
                 <span>{activePos.etaText}</span>
                 <button
                   type="button"
@@ -520,7 +517,7 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
                     setOpenInfoTripId(null);
                   }}
                   title="Reset view"
-                  className="text-slate-500 hover:text-slate-900 inline-flex items-center gap-1 font-sans text-[11px]"
+                  className="text-slate-700 hover:text-slate-950 inline-flex items-center gap-1 font-sans text-[11px] font-semibold"
                 >
                   <RotateCcw className="w-3 h-3" />
                   <span>Reset</span>
@@ -529,13 +526,13 @@ export const LiveTruckMap: React.FC<LiveTruckMapProps> = ({
             </div>
 
             <div className="flex items-center gap-3">
-              <div className="flex-1 h-2 bg-slate-200 rounded-full overflow-hidden">
+              <div className="flex-1 h-2 bg-slate-900/10 rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-teal-600 transition-all duration-150"
+                  className="h-full bg-teal-700 transition-all duration-150"
                   style={{ width: `${activePos.progressPct}%` }}
                 />
               </div>
-              <span className="font-mono text-xs font-bold text-teal-800 tabular-nums w-10 text-right">
+              <span className="font-mono text-xs font-bold text-teal-900 tabular-nums w-10 text-right">
                 {activePos.progressPct}%
               </span>
             </div>

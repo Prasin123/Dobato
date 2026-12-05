@@ -54,6 +54,53 @@ export const CORRIDOR_WAYPOINTS: Record<string, string[]> = {
   'Butwal-Pokhara': ['Butwal', 'Pokhara'],
 };
 
+export interface HighwayAdvisory {
+  corridor: string;
+  cities: string[];
+  status: 'clear' | 'caution';
+  noteEn: string;
+  noteNe: string;
+  extraMinutes: number;
+}
+
+export const HIGHWAY_ADVISORIES: HighwayAdvisory[] = [
+  {
+    corridor: 'Prithvi & Mugling–Narayangadh',
+    cities: ['Kathmandu', 'Pokhara', 'Chitwan', 'Mugling'],
+    status: 'caution',
+    noteEn: 'Mugling–Narayangadh: +35 min daytime maintenance',
+    noteNe: 'मुग्लिङ–नारायणगढ: दिउँसो मर्मत (+३५ मिनेट)',
+    extraMinutes: 35,
+  },
+  {
+    corridor: 'BP & East-West Highway',
+    cities: ['Kathmandu', 'Biratnagar', 'Janakpur', 'Itahari'],
+    status: 'clear',
+    noteEn: 'BP Highway open for cargo trucks',
+    noteNe: 'बीपी राजमार्ग मालवाहक गाडीका लागि खुला छ',
+    extraMinutes: 0,
+  },
+  {
+    corridor: 'Siddhartha & Mahendra Highway',
+    cities: ['Butwal', 'Pokhara', 'Nepalgunj', 'Bhairahawa'],
+    status: 'clear',
+    noteEn: 'Siddhartha & Mahendra corridors clear',
+    noteNe: 'सिद्धार्थ र महेन्द्र राजमार्ग सुचारु छ',
+    extraMinutes: 0,
+  },
+];
+
+export function getCorridorAdvisory(cityA: string, cityB: string): HighwayAdvisory | undefined {
+  const a = cityA.toLowerCase();
+  const b = cityB.toLowerCase();
+  return HIGHWAY_ADVISORIES.find((adv) =>
+    adv.cities.some((c) => a.includes(c.toLowerCase())) ||
+    adv.cities.some((c) => b.includes(c.toLowerCase()))
+  );
+}
+
+export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
 export const VEHICLE_TYPES = [
   { value: 'pickup', label: 'Pickup Truck', labelNe: 'पिकअप ट्रक', typicalCapacityKg: 1200 },
   { value: 'mini_truck', label: 'Mini Truck (Tata 407 / Canter)', labelNe: 'मिनी ट्रक', typicalCapacityKg: 2500 },
@@ -221,39 +268,77 @@ export const TRANSLATIONS = {
     tagline: 'Every Journey Should Earn.',
     heroHeadline: 'Stop Sending Trucks Back Empty.',
     heroSubtitle:
-      'Connect unused truck capacity with businesses and farmers across Nepal that need affordable transportation. Make every return journey earn.',
+      'Book unused return truck space across Nepal’s major highways at shared rates.',
     findTransport: 'Find Transportation',
     listVehicle: 'List Your Vehicle',
     howItWorks: 'How It Works',
+    overview: 'Overview',
     marketplace: 'Marketplace',
     matching: 'Smart Matches',
     calculator: 'Price Estimator',
     dashboard: 'Workspace',
-    signIn: 'Sign In with Google',
+    signIn: 'Sign In',
+    signOut: 'Sign Out',
+    roleMenu: 'Role Menu',
+    messages: 'Messages',
+    customer: 'Customer',
+    operator: 'Operator',
+    admin: 'Admin',
+    driverMode: 'Driver Mode',
     nextReturnJourney: 'Your Next Return Journey',
+    availableVehicles: 'Available Vehicles',
+    openCargo: 'Open Cargo',
+    trackShipment: 'Track Shipment',
+    bookSpace: 'Book Space',
+    message: 'Message',
+    postCargo: 'Post Cargo',
+    confirmDelivery: 'Confirm Delivery',
+    lockEscrow: 'Hold in Escrow',
+    escrowHeld: 'Held in Escrow',
+    escrowReleased: 'Escrow Released',
+    receipt: 'Receipt',
     estimateDisclaimer:
-      'Calculated rates are transparent estimates based on highway distance, weight, vehicle type, and urgency. Final price is confirmed with the operator.',
+      'Rates are estimates based on highway distance, weight, and vehicle type.',
     gpsDisclaimer:
-      'Locations shown reflect the latest manual driver check-in unless explicitly marked as GPS-verified hardware.',
+      'Locations reflect latest driver check-in or phone GPS.',
   },
   ne: {
     brand: 'दोबाटो (Dobato)',
     tagline: 'हरेक यात्राले कमाउनुपर्छ।',
     heroHeadline: 'ट्रक खाली फर्काउन बन्द गर्नुहोस्।',
     heroSubtitle:
-      'नेपालभर खाली फर्कने ट्रकको क्षमतालाई किसान, व्यवसायी र व्यापारीको ढुवानी आवश्यकतासँग जोड्नुहोस्। हरेक फिर्ती यात्रालाई आम्दानीमा बदल्नुहोस्।',
+      'नेपालका मुख्य राजमार्गहरूमा खाली फर्कने ट्रकको स्थान साझा दरमा बुक गर्नुहोस्।',
     findTransport: 'ढुवानी खोज्नुहोस्',
     listVehicle: 'गाडी दर्ता गर्नुहोस्',
     howItWorks: 'कसरी काम गर्छ',
-    marketplace: 'बजार (Marketplace)',
+    overview: 'अवलोकन',
+    marketplace: 'बजार',
     matching: 'स्मार्ट म्याच',
     calculator: 'भाडा अनुमान',
     dashboard: 'ड्यासबोर्ड',
-    signIn: 'Google बाट साइन इन',
+    signIn: 'साइन इन',
+    signOut: 'बाहिर निस्कनुहोस्',
+    roleMenu: 'भूमिका',
+    messages: 'सन्देश',
+    customer: 'ग्राहक',
+    operator: 'अपरेटर',
+    admin: 'एडमिन',
+    driverMode: 'चालक मोड',
     nextReturnJourney: 'तपाईंको आगामी फिर्ती यात्रा',
+    availableVehicles: 'उपलब्ध गाडीहरू',
+    openCargo: 'खुला सामानहरू',
+    trackShipment: 'सामान ट्र्याक',
+    bookSpace: 'स्थान बुक गर्नुहोस्',
+    message: 'सन्देश',
+    postCargo: 'सामान राख्नुहोस्',
+    confirmDelivery: 'डेलिभरी पुष्टि',
+    lockEscrow: 'एस्क्रोमा राख्नुहोस्',
+    escrowHeld: 'एस्क्रोमा सुरक्षित',
+    escrowReleased: 'भुक्तानी फुकुवा',
+    receipt: 'रसिद',
     estimateDisclaimer:
-      'देखाइएको भाडा राजमार्ग दूरी, तौल, गाडीको प्रकार र समयअनुसारको अनुमानित दर मात्र हो। अन्तिम भाडा अपरेटरसँग तय हुनेछ।',
+      'देखाइएको भाडा राजमार्ग दूरी, तौल र गाडीको प्रकार अनुसारको अनुमानित दर हो।',
     gpsDisclaimer:
-      'देखाइएको स्थान चालकले म्यानुअल रूपमा अपडेट गरेको पछिल्लो रिपोर्ट हो (GPS हार्डवेयर जडित बाहेक)।',
+      'देखाइएको स्थान चालकको पछिल्लो चेक-इन वा फोन GPS हो।',
   },
 } as const;

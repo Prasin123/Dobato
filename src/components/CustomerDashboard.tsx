@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, MapPin, MessageSquare, PackagePlus, Star, Truck, AlertTriangle } from 'lucide-react';
+import { motion } from 'motion/react';
+import { AlertTriangle, CheckCircle2, FileText, Lock, MessageSquare, PackagePlus, Star, Truck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { estimateTransportPrice, RouteCandidate } from '../shared/matchingEngine';
 import {
@@ -11,6 +12,7 @@ import {
 } from '../shared/nepalData';
 import { CitySelect } from './CitySelect';
 import { NepalRouteMap } from './NepalRouteMap';
+import { GlassModal, GlassSegmentedTabs, GlassViewTransition } from './GlassUI';
 
 interface CustomerDashboardProps {
   onGlobalRefresh: () => Promise<void>;
@@ -68,6 +70,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
   const [counterPriceByBooking, setCounterPriceByBooking] = useState<Record<number, number>>({});
   const [reviewDraft, setReviewDraft] = useState<{ bookingId: number; rating: number; comment: string } | null>(null);
   const [disputeDraft, setDisputeDraft] = useState<{ bookingId: number; reason: string; description: string } | null>(null);
+  const [receiptBooking, setReceiptBooking] = useState<any | null>(null);
 
   // Profile form state
   const [fullName, setFullName] = useState(dbUser?.fullName || '');
@@ -258,6 +261,24 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
     }
   };
 
+  const handleLockEscrow = async (bookingId: number, selectedGateway: string) => {
+    setError('');
+    try {
+      await apiFetch(`/api/bookings/${bookingId}/escrow`, {
+        method: 'POST',
+        body: JSON.stringify({
+          gateway: ['esewa', 'khalti', 'fonepay', 'bank_transfer', 'cash_on_delivery'].includes(selectedGateway)
+            ? selectedGateway
+            : 'esewa',
+        }),
+      });
+      setBanner('Payment secured in Dobato Escrow. Released only when you confirm delivery.');
+      await loadDashboard();
+    } catch (err: any) {
+      setError(err.message);
+    }
+  };
+
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reviewDraft) return;
@@ -322,110 +343,100 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       {/* Header & Workspace Tabs */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-900/10">
         <div>
-          <div className="text-xs font-medium text-emerald-700">Customer &amp; Shipper Workspace</div>
-          <h1 className="font-display text-2xl font-bold text-slate-900 mt-0.5">
+          <div className="text-xs font-semibold text-teal-800">Customer Workspace</div>
+          <h1 className="font-display text-2xl font-bold text-slate-950 mt-0.5">
             {profile?.businessName || dbUser?.fullName || 'Shipper Dashboard'}
           </h1>
         </div>
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg self-start">
-          {[
+        <GlassSegmentedTabs
+          layoutId="customer-tab"
+          activeId={tab}
+          onChange={setTab}
+          items={[
             { id: 'overview', label: 'Matches & Cargo' },
             { id: 'post', label: 'Post Cargo Request' },
             { id: 'bookings', label: 'Bookings & Tracking' },
             { id: 'profile', label: 'Profile' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setTab(item.id as any)}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                tab === item.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
       </div>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-800">
+        <div className="p-3.5 rounded-xl bg-red-50/90 border border-red-300 text-xs font-semibold text-red-900">
           {error}
         </div>
       )}
       {banner && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900">
+        <div className="p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-300 text-xs font-semibold text-emerald-950">
           {banner}
         </div>
       )}
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Open Cargo Requests</div>
-          <div className="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+        <div className="glass-panel rounded-2xl p-4">
+          <div className="text-xs font-semibold text-slate-700">Open Cargo Requests</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-slate-950 tabular-nums">
             {data?.metrics?.activeCargoCount ?? 0}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Active Bookings</div>
-          <div className="mt-1.5 font-mono text-2xl font-bold text-emerald-700 tabular-nums">
+        <div className="glass-panel rounded-2xl p-4">
+          <div className="text-xs font-semibold text-slate-700">Active Bookings</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-teal-800 tabular-nums">
             {data?.metrics?.activeBookingsCount ?? 0}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Completed Deliveries</div>
-          <div className="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+        <div className="glass-panel rounded-2xl p-4">
+          <div className="text-xs font-semibold text-slate-700">Completed Deliveries</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-slate-950 tabular-nums">
             {data?.metrics?.completedCount ?? 0}
           </div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-4">
-          <div className="text-xs text-slate-500">Total Transport Spend</div>
-          <div className="mt-1.5 font-mono text-2xl font-bold text-slate-900 tabular-nums">
+        <div className="glass-panel rounded-2xl p-4">
+          <div className="text-xs font-semibold text-slate-700">Total Transport Spend</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-slate-950 tabular-nums">
             {formatNpr(data?.metrics?.totalSpentNpr ?? 0)}
           </div>
         </div>
       </div>
 
       {loading && !data ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+        <div className="glass-panel rounded-2xl p-10 text-center text-sm font-medium text-slate-700">
           Loading cargo requests and vehicle matches...
         </div>
       ) : (
-        <>
+        <GlassViewTransition viewKey={tab}>
           {tab === 'overview' && (
             <div className="space-y-6">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold text-slate-900">
+                <h2 className="font-display text-lg font-bold text-slate-950">
                   Your Cargo Requests &amp; Intelligent Vehicle Matches
                 </h2>
-                <button
+                <motion.button
                   type="button"
+                  whileTap={{ scale: 0.96 }}
                   onClick={() => setTab('post')}
-                  className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
                 >
                   <PackagePlus className="w-4 h-4" />
                   <span>Post Cargo</span>
-                </button>
+                </motion.button>
               </div>
 
               {data?.cargoRequests?.length === 0 ? (
-                <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
-                  <Truck className="w-8 h-8 text-slate-400 mx-auto mb-3" />
-                  <h3 className="font-display text-base font-semibold text-slate-900">
-                    No cargo requests posted yet
+                <div className="glass-panel rounded-2xl p-10 text-center">
+                  <Truck className="w-8 h-8 text-slate-500 mx-auto mb-3" />
+                  <h3 className="font-display text-base font-bold text-slate-950">
+                    No cargo requests yet
                   </h3>
-                  <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                    Post your agricultural produce, retail inventory, or household goods to receive instant 0–100% compatibility matches from returning trucks across Nepal.
-                  </p>
                   <button
                     type="button"
                     onClick={() => setTab('post')}
-                    className="mt-4 px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg"
+                    className="mt-4 px-4 py-2 bg-slate-950 text-white text-xs font-semibold rounded-xl"
                   >
-                    Post First Cargo Request
+                    Post Cargo Request
                   </button>
                 </div>
               ) : (
@@ -433,20 +444,20 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                   {data.cargoRequests.map((cargo: any) => {
                     const pDual = formatDualDate(cargo.pickupDate, lang);
                     return (
-                      <div key={cargo.id} className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-                        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-slate-100">
+                      <div key={cargo.id} className="glass-panel rounded-2xl p-6 space-y-5">
+                        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 pb-4 border-b border-slate-900/10">
                           <div>
-                            <div className="text-xs text-slate-500">
+                            <div className="text-xs text-slate-700 font-medium">
                               <span>{cargo.category.replace('_', ' ')}</span>
                               <span aria-hidden="true"> · </span>
-                              <span className="font-mono">{cargo.weightKg.toLocaleString()} kg</span>
+                              <span className="font-mono font-semibold">{cargo.weightKg.toLocaleString()} kg</span>
                               <span aria-hidden="true"> · </span>
-                              <span className="uppercase font-semibold text-emerald-700">{cargo.status}</span>
+                              <span className="uppercase font-bold text-teal-800">{cargo.status}</span>
                             </div>
-                            <h3 className="mt-1 font-display text-lg font-bold text-slate-900">{cargo.title}</h3>
-                            <div className="text-xs text-slate-600 mt-1">
+                            <h3 className="mt-1 font-display text-lg font-bold text-slate-950">{cargo.title}</h3>
+                            <div className="text-xs text-slate-700 mt-1">
                               {cargo.pickupCity} → {cargo.deliveryCity} · Pickup {pDual.ad} ({pDual.bs}) · Budget{' '}
-                              <span className="font-mono font-semibold text-slate-900">
+                              <span className="font-mono font-bold text-slate-950">
                                 {formatNpr(cargo.budgetNpr)}
                               </span>
                             </div>
@@ -456,14 +467,14 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                               src={cargo.images[0].imageUrl}
                               alt={cargo.title}
                               referrerPolicy="no-referrer"
-                              className="w-24 h-18 rounded-lg object-cover border border-slate-200 shrink-0"
+                              className="w-24 h-18 rounded-xl object-cover border border-slate-900/10 shrink-0"
                             />
                           )}
                         </div>
 
                         {cargo.status === 'open' || cargo.status === 'matched' ? (
                           <div>
-                            <div className="text-xs font-semibold text-slate-700 mb-3">
+                            <div className="text-xs font-semibold text-slate-800 mb-3">
                               Compatible Returning Vehicles ({cargo.matches?.length || 0})
                             </div>
                             {cargo.matches?.length > 0 ? (
@@ -471,79 +482,76 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                                 {cargo.matches.map(({ route, match }: { route: RouteCandidate; match: any }) => (
                                   <div
                                     key={route.id}
-                                    className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-between gap-3"
+                                    className="glass-panel-subtle p-4 rounded-xl flex flex-col justify-between gap-3"
                                   >
                                     <div>
                                       <div className="flex items-start justify-between gap-2">
                                         <div>
-                                          <div className="text-sm font-bold text-slate-900">
+                                          <div className="text-sm font-bold text-slate-950">
                                             {route.vehicle.makeModel}
                                           </div>
-                                          <div className="text-xs text-slate-500">
-                                            <span className="font-mono">{route.vehicle.registrationNumber}</span> ·{' '}
+                                          <div className="text-xs text-slate-700">
+                                            <span className="font-mono font-semibold">{route.vehicle.registrationNumber}</span> ·{' '}
                                             {route.company?.companyName}
                                           </div>
                                         </div>
                                         <div className="text-right shrink-0">
-                                          <div className="font-mono text-base font-bold text-emerald-700">
+                                          <div className="font-mono text-base font-bold text-teal-800">
                                             {match.score}% Match
                                           </div>
-                                          <div className="font-mono text-xs text-slate-700">
+                                          <div className="font-mono text-xs font-semibold text-slate-800">
                                             Est. {formatNpr(match.estimatedPriceNpr)}
                                           </div>
                                         </div>
                                       </div>
-                                      <p className="mt-2.5 text-xs text-slate-600 leading-relaxed">
-                                        {match.explanation}
-                                      </p>
-                                      <div className="mt-2 text-[11px] font-mono text-slate-500">
-                                        Remaining cap: {route.availableReturnCapacityKg.toLocaleString()} kg · Route{' '}
-                                        {match.breakdown.route}/30 · Cap {match.breakdown.capacity}/25 · Date{' '}
-                                        {match.breakdown.date}/20
+                                      <div className="mt-2 text-xs font-mono text-slate-700">
+                                        Remaining: {route.availableReturnCapacityKg.toLocaleString()} kg · {route.returnOriginCity} → {route.returnDestinationCity}
                                       </div>
                                     </div>
 
-                                    <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between gap-2">
-                                      <span className="text-xs text-slate-500">
+                                    <div className="pt-2 border-t border-slate-900/10 flex items-center justify-between gap-2">
+                                      <span className="text-xs font-medium text-slate-700">
                                         {route.isNegotiable ? 'Negotiable offer' : 'Fixed rate'}
                                       </span>
                                       <div className="flex items-center gap-2 shrink-0">
                                         {(!dbUser || dbUser.id !== route.operatorId) && (
-                                          <button
+                                          <motion.button
                                             type="button"
+                                            whileTap={{ scale: 0.96 }}
                                             onClick={() => onOpenChat({ vehicleRouteId: route.id })}
-                                            className="px-3 py-1.5 border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1 transition-colors"
+                                            className="glass-input px-3 py-1.5 hover:bg-white text-slate-900 text-xs font-semibold rounded-lg inline-flex items-center gap-1"
                                           >
-                                            <MessageSquare className="w-3.5 h-3.5" />
+                                            <MessageSquare className="w-3.5 h-3.5 text-teal-700" />
                                             <span>Message</span>
-                                          </button>
+                                          </motion.button>
                                         )}
-                                        <button
+                                        <motion.button
                                           type="button"
+                                          whileTap={{ scale: 0.96 }}
                                           onClick={() => openBookingDialog(cargo, route, match)}
-                                          className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg transition-colors"
+                                          className="px-3.5 py-1.5 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-lg transition-colors"
                                         >
                                           Request Booking
-                                        </button>
+                                        </motion.button>
                                       </div>
                                     </div>
                                   </div>
                                 ))}
                               </div>
                             ) : (
-                              <p className="text-xs text-slate-500">
-                                No active vehicles currently match your route, capacity, and refrigeration criteria. Operators along {cargo.pickupCity} → {cargo.deliveryCity} will see this cargo in their return feed.
+                              <p className="text-xs text-slate-700">
+                                No matching return vehicles right now.
                               </p>
                             )}
                           </div>
                         ) : cargo.status === 'removed' ? (
-                          <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
+                          <div className="p-3 rounded-xl bg-red-50/90 border border-red-300 text-xs font-medium text-red-900">
                             <strong>Removed by Moderation:</strong>{' '}
                             {cargo.moderationNotes || 'This listing violated marketplace guidelines.'}
                           </div>
                         ) : (
-                          <div className="text-xs text-slate-600">
-                            Status: <span className="font-semibold capitalize">{cargo.status}</span> — view live updates in Bookings &amp; Tracking.
+                          <div className="text-xs text-slate-700">
+                            Status: <span className="font-bold capitalize text-slate-950">{cargo.status}</span> — view live updates in Bookings &amp; Tracking.
                           </div>
                         )}
                       </div>
@@ -555,32 +563,29 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
           )}
 
           {tab === 'post' && (
-            <form onSubmit={handlePostCargo} className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+            <form onSubmit={handlePostCargo} className="glass-panel rounded-2xl p-6 space-y-6">
               <div>
-                <h2 className="font-display text-lg font-bold text-slate-900">Post Cargo Transportation Request</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Compatible return vehicles are matched automatically using route, capacity, date, and handling requirements.
-                </p>
+                <h2 className="font-display text-lg font-bold text-slate-950">Post Cargo Request</h2>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Cargo Title</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Cargo Title</label>
                   <input
                     type="text"
                     required
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g., Mustang Apples (60 Crates)"
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Cargo Category</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Cargo Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm bg-white"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm"
                   >
                     {CARGO_CATEGORIES.map((c) => (
                       <option key={c.value} value={c.value}>
@@ -595,119 +600,119 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                 <CitySelect label="Pickup City" value={pickupCity} onChange={setPickupCity} />
                 <CitySelect label="Delivery City" value={deliveryCity} onChange={setDeliveryCity} />
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Pickup Landmark / Address</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Pickup Landmark / Address</label>
                   <input
                     type="text"
                     value={pickupAddress}
                     onChange={(e) => setPickupAddress(e.target.value)}
                     placeholder="e.g., Prithvi Chowk Agro Yard"
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Delivery Landmark / Address</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Delivery Landmark / Address</label>
                   <input
                     type="text"
                     value={deliveryAddress}
                     onChange={(e) => setDeliveryAddress(e.target.value)}
                     placeholder="e.g., Kalimati Wholesale Market"
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Weight (kg)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Weight (kg)</label>
                   <input
                     type="number"
                     required
                     min={10}
                     value={weightKg}
                     onChange={(e) => setWeightKg(Number(e.target.value) || 10)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Volume (m³)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Volume (m³)</label>
                   <input
                     type="number"
                     step="0.5"
                     min={0.5}
                     value={volumeM3}
                     onChange={(e) => setVolumeM3(Number(e.target.value) || 1)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Packages</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Packages</label>
                   <input
                     type="number"
                     min={1}
                     value={packageCount}
                     onChange={(e) => setPackageCount(Number(e.target.value) || 1)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Length (cm)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Length (cm)</label>
                   <input
                     type="number"
                     min={20}
                     value={lengthCm}
                     onChange={(e) => setLengthCm(Number(e.target.value) || 100)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Width (cm)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Width (cm)</label>
                   <input
                     type="number"
                     min={20}
                     value={widthCm}
                     onChange={(e) => setWidthCm(Number(e.target.value) || 100)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Height (cm)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Height (cm)</label>
                   <input
                     type="number"
                     min={20}
                     value={heightCm}
                     onChange={(e) => setHeightCm(Number(e.target.value) || 100)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Pickup Date · <span className="text-emerald-700">{pickupDual.bs}</span>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Pickup Date · <span className="text-teal-800">{pickupDual.bs}</span>
                   </label>
                   <input
                     type="date"
                     required
                     value={pickupDate}
                     onChange={(e) => setPickupDate(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                    Delivery Deadline · <span className="text-emerald-700">{deadlineDual.bs}</span>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Delivery Deadline · <span className="text-teal-800">{deadlineDual.bs}</span>
                   </label>
                   <input
                     type="date"
                     required
                     value={deliveryDeadline}
                     onChange={(e) => setDeliveryDeadline(e.target.value)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
                     Your Budget (NPR) · Est. {formatNpr(estimatedFreight.estimatedNpr)}
                   </label>
                   <input
@@ -716,36 +721,36 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                     min={500}
                     value={budgetNpr}
                     onChange={(e) => setBudgetNpr(Number(e.target.value) || 500)}
-                    className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center gap-6">
-                <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isFragile}
                     onChange={(e) => setIsFragile(e.target.checked)}
-                    className="rounded border-slate-300 text-emerald-700"
+                    className="rounded border-slate-400 text-teal-700"
                   />
                   <span>Fragile goods</span>
                 </label>
-                <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isPerishable}
                     onChange={(e) => setIsPerishable(e.target.checked)}
-                    className="rounded border-slate-300 text-emerald-700"
+                    className="rounded border-slate-400 text-teal-700"
                   />
                   <span>Perishable produce</span>
                 </label>
-                <label className="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+                <label className="flex items-center gap-2 text-sm font-medium text-slate-800 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={requiresRefrigeration}
                     onChange={(e) => setRequiresRefrigeration(e.target.checked)}
-                    className="rounded border-slate-300 text-emerald-700"
+                    className="rounded border-slate-400 text-teal-700"
                   />
                   <span>Requires refrigeration</span>
                 </label>
@@ -753,48 +758,49 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Special Handling Notes</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Special Handling Notes</label>
                   <textarea
                     rows={2}
                     value={specialHandling}
                     onChange={(e) => setSpecialHandling(e.target.value)}
                     placeholder="Stacking limits, moisture protection, unloading hours..."
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Cargo Photograph (Optional)</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Cargo Photograph (Optional)</label>
                   <input
                     type="file"
                     accept="image/*"
                     onChange={handlePhotoUpload}
-                    className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-slate-300 file:bg-slate-50 file:text-xs file:font-semibold"
+                    className="block w-full text-xs text-slate-700 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border file:border-slate-300 file:bg-white/90 file:text-xs file:font-semibold"
                   />
                   {imageUrl && (
                     <img
                       src={imageUrl}
                       alt="Uploaded cargo preview"
-                      className="mt-2 h-16 w-24 object-cover rounded border border-slate-200"
+                      className="mt-2 h-16 w-24 object-cover rounded-lg border border-slate-300"
                     />
                   )}
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-900/10">
                 <button
                   type="button"
                   onClick={() => setTab('overview')}
-                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900"
+                  className="px-4 py-2 text-xs font-semibold text-slate-700 hover:text-slate-950"
                 >
                   Cancel
                 </button>
-                <button
+                <motion.button
                   type="submit"
+                  whileTap={{ scale: 0.97 }}
                   disabled={posting}
-                  className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg disabled:opacity-60"
+                  className="px-6 py-2.5 bg-teal-700 hover:bg-teal-800 text-white text-sm font-semibold rounded-xl disabled:opacity-60 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
                 >
                   {posting ? 'Posting & Finding Matches...' : 'Post Cargo & Find Vehicles'}
-                </button>
+                </motion.button>
               </div>
             </form>
           )}
@@ -802,54 +808,63 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
           {tab === 'bookings' && (
             <div className="space-y-6">
               {data?.bookings?.length === 0 ? (
-                <div className="bg-white border border-slate-200 rounded-xl p-12 text-center text-sm text-slate-500">
+                <div className="glass-panel rounded-2xl p-12 text-center text-sm font-medium text-slate-700">
                   No bookings yet. Select a matched vehicle from your Cargo Requests tab to book capacity.
                 </div>
               ) : (
                 data.bookings.map((b: any) => {
                   const statusLabel = BOOKING_STATUS_LABELS[b.status]?.[lang] || b.status;
                   return (
-                    <div key={b.id} className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-                      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-100">
+                    <div key={b.id} className="glass-panel rounded-2xl p-6 space-y-5">
+                      <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-900/10">
                         <div>
-                          <div className="text-xs text-slate-500">
-                            <span className="font-mono font-semibold text-slate-800">{b.bookingCode}</span>
+                          <div className="text-xs text-slate-700 font-medium">
+                            <span className="font-mono font-bold text-slate-950">{b.bookingCode}</span>
                             <span aria-hidden="true"> · </span>
                             <span>{b.bookedWeightKg.toLocaleString()} kg booked</span>
                             <span aria-hidden="true"> · </span>
-                            <span className="font-semibold text-emerald-700">{statusLabel}</span>
+                            <span className="font-bold text-teal-800">{statusLabel}</span>
                           </div>
-                          <h3 className="mt-1 font-display text-lg font-bold text-slate-900">
+                          <h3 className="mt-1 font-display text-lg font-bold text-slate-950">
                             {b.cargo.title} ({b.cargo.pickupCity} → {b.cargo.deliveryCity})
                           </h3>
-                          <div className="text-xs text-slate-600 mt-1">
+                          <div className="text-xs text-slate-700 mt-1">
                             Vehicle: {b.vehicle.makeModel} ({b.vehicle.registrationNumber}) · Operator:{' '}
                             {b.operatorName}
                           </div>
+                          {(b.pickupOtp || b.deliveryOtp) && !['cancelled', 'completed'].includes(b.status) && (
+                            <div className="mt-1.5 text-xs font-mono text-teal-800 font-semibold">
+                              Pickup PIN: {b.pickupOtp || '—'} · Delivery PIN: {b.deliveryOtp || '—'}
+                            </div>
+                          )}
                         </div>
                         <div className="text-right">
-                          <div className="font-mono text-xl font-bold text-slate-900 tabular-nums">
+                          <div className="font-mono text-xl font-bold text-slate-950 tabular-nums">
                             {formatNpr(b.agreedPriceNpr)}
                           </div>
-                          <div className="text-xs text-slate-500">
-                            {b.payment?.gatewayStatus === 'pending_settlement'
-                              ? 'Pending delivery settlement'
-                              : b.payment?.gatewayStatus || 'Cash on Delivery'}
+                          <div className="text-xs font-semibold mt-0.5 text-slate-700">
+                            {b.payment?.escrowStatus === 'released'
+                              ? t.escrowReleased
+                              : b.payment?.escrowStatus === 'held_in_escrow'
+                                ? `${t.escrowHeld} (${b.payment?.gateway})`
+                                : b.payment?.gatewayStatus === 'pending_settlement'
+                                  ? 'Pending Settlement'
+                                  : 'Cash on Delivery'}
                           </div>
                         </div>
                       </div>
 
                       {/* Negotiation / Acceptance controls */}
                       {(b.status === 'pending' || b.status === 'negotiating') && (
-                        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-                          <div className="text-xs font-semibold text-slate-700">Negotiation Timeline</div>
+                        <div className="glass-panel-subtle p-4 rounded-xl space-y-3">
+                          <div className="text-xs font-bold text-slate-800">Negotiation Timeline</div>
                           <div className="space-y-1.5">
                             {b.negotiations.map((n: any) => (
-                              <div key={n.id} className="text-xs text-slate-600 flex justify-between gap-2">
+                              <div key={n.id} className="text-xs text-slate-700 flex justify-between gap-2">
                                 <span>
-                                  <strong className="capitalize">{n.senderRole}:</strong> {n.message}
+                                  <strong className="capitalize text-slate-950">{n.senderRole}:</strong> {n.message}
                                 </span>
-                                <span className="font-mono font-semibold text-slate-900 shrink-0">
+                                <span className="font-mono font-bold text-slate-950 shrink-0">
                                   {formatNpr(n.proposedPriceNpr)}
                                 </span>
                               </div>
@@ -866,19 +881,19 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                                   [b.id]: Number(e.target.value),
                                 })
                               }
-                              className="w-36 px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-mono"
+                              className="glass-input w-36 px-3 py-1.5 rounded-lg text-xs font-mono"
                             />
                             <button
                               type="button"
                               onClick={() => handleNegotiate(b.id, 'counter')}
-                              className="px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg"
+                              className="px-3 py-1.5 bg-slate-950 text-white text-xs font-semibold rounded-lg"
                             >
                               Send Counter
                             </button>
                             <button
                               type="button"
                               onClick={() => handleNegotiate(b.id, 'reject')}
-                              className="px-3 py-1.5 border border-slate-300 text-slate-700 text-xs font-semibold rounded-lg"
+                              className="glass-input px-3 py-1.5 text-slate-800 text-xs font-semibold rounded-lg"
                             >
                               Withdraw
                             </button>
@@ -891,34 +906,51 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                           <div className="lg:col-span-6 space-y-3">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-mono font-bold text-emerald-700">
+                              <span className="font-mono font-bold text-teal-800">
                                 {b.shipment.trackingNumber}
                               </span>
-                              <span className="text-amber-700 font-medium">
+                              <span className="text-amber-800 font-semibold">
                                 {b.shipment.locationSource === 'gps_hardware'
                                   ? 'GPS-Verified'
-                                  : 'Manual Driver Check-In'}
+                                  : b.shipment.locationSource === 'phone_gps'
+                                    ? 'Driver Phone GPS'
+                                    : 'Driver Check-In'}
                               </span>
                             </div>
                             <div className="space-y-2.5">
                               {b.shipment.updates.map((u: any) => (
                                 <div
                                   key={u.id}
-                                  className="text-xs border-b border-slate-100 pb-2 last:border-b-0"
+                                  className="text-xs border-b border-slate-900/10 pb-2 last:border-b-0"
                                 >
-                                  <div className="flex justify-between font-semibold text-slate-800">
+                                  <div className="flex justify-between font-semibold text-slate-950">
                                     <span className="capitalize">
                                       {String(u.status).replace('_', ' ')} · {u.locationName}
                                     </span>
-                                    <span className="font-mono text-[11px] text-slate-400">
+                                    <span className="font-mono text-[11px] text-slate-600">
                                       {new Date(u.createdAt).toLocaleString()}
                                     </span>
                                   </div>
-                                  <div className="text-slate-600 mt-0.5">{u.notes}</div>
+                                  <div className="text-slate-700 mt-0.5">{u.notes}</div>
                                 </div>
                               ))}
                             </div>
-                            <p className="text-[11px] text-slate-400">{t.gpsDisclaimer}</p>
+                            {(b.shipment.pickupPhotoUrl || b.shipment.deliveryPhotoUrl) && (
+                              <div className="pt-2 flex gap-3">
+                                {b.shipment.pickupPhotoUrl && (
+                                  <div>
+                                    <div className="text-[11px] font-semibold text-slate-700 mb-1">Loading Photo</div>
+                                    <img src={b.shipment.pickupPhotoUrl} alt="Loading POD" className="w-20 h-14 object-cover rounded-lg border border-slate-300" />
+                                  </div>
+                                )}
+                                {b.shipment.deliveryPhotoUrl && (
+                                  <div>
+                                    <div className="text-[11px] font-semibold text-slate-700 mb-1">Delivery Photo</div>
+                                    <img src={b.shipment.deliveryPhotoUrl} alt="Delivery POD" className="w-20 h-14 object-cover rounded-lg border border-slate-300" />
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
 
                           <div className="lg:col-span-6">
@@ -950,24 +982,45 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                       )}
 
                       {/* Customer Delivery Confirmation / Chat / Review / Cancel / Dispute */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-900/10">
                         <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
                             onClick={() => onOpenChat({ bookingId: b.id })}
-                            className="px-3.5 py-2 border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
+                            className="glass-input px-3.5 py-2 hover:bg-white text-slate-900 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5"
                           >
-                            <MessageSquare className="w-3.5 h-3.5 text-emerald-700" />
-                            <span>Chat with Operator</span>
+                            <MessageSquare className="w-3.5 h-3.5 text-teal-700" />
+                            <span>{t.message}</span>
                           </button>
+                          {b.payment?.escrowStatus === 'pending' &&
+                            !['pending', 'negotiating', 'cancelled', 'completed', 'disputed'].includes(b.status) && (
+                              <button
+                                type="button"
+                                onClick={() => handleLockEscrow(b.id, b.payment?.gateway || b.preferredGateway || 'esewa')}
+                                className="px-3.5 py-2 bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5"
+                              >
+                                <Lock className="w-3.5 h-3.5 text-teal-300" />
+                                <span>{t.lockEscrow}</span>
+                              </button>
+                            )}
                           {b.status === 'delivered' && (
                             <button
                               type="button"
                               onClick={() => handleStatusUpdate(b.id, 'completed')}
-                              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5"
+                              className="px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5"
                             >
                               <CheckCircle2 className="w-4 h-4" />
-                              <span>Confirm Successful Delivery</span>
+                              <span>{t.confirmDelivery}</span>
+                            </button>
+                          )}
+                          {b.payment && (
+                            <button
+                              type="button"
+                              onClick={() => setReceiptBooking(b)}
+                              className="glass-input px-3.5 py-2 text-slate-900 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 hover:bg-white"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-slate-700" />
+                              <span>{t.receipt}</span>
                             </button>
                           )}
                           {(b.status === 'completed' || b.status === 'delivered') && (
@@ -976,7 +1029,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                               onClick={() =>
                                 setReviewDraft({ bookingId: b.id, rating: 5, comment: '' })
                               }
-                              className="px-3.5 py-2 border border-slate-300 text-slate-800 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 hover:bg-slate-50"
+                              className="glass-input px-3.5 py-2 text-slate-900 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 hover:bg-white"
                             >
                               <Star className="w-3.5 h-3.5 text-amber-500" />
                               <span>Rate Operator</span>
@@ -986,7 +1039,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                             <button
                               type="button"
                               onClick={() => handleStatusUpdate(b.id, 'cancelled')}
-                              className="px-3.5 py-2 border border-red-200 text-red-700 text-xs font-semibold rounded-lg hover:bg-red-50"
+                              className="px-3.5 py-2 border border-red-300 bg-red-50/80 text-red-800 text-xs font-semibold rounded-xl hover:bg-red-100"
                             >
                               Cancel Booking
                             </button>
@@ -1002,7 +1055,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                                 description: '',
                               })
                             }
-                            className="text-xs font-medium text-slate-500 hover:text-red-700 inline-flex items-center gap-1"
+                            className="text-xs font-semibold text-slate-700 hover:text-red-700 inline-flex items-center gap-1"
                           >
                             <AlertTriangle className="w-3.5 h-3.5" />
                             <span>Report Issue</span>
@@ -1017,35 +1070,35 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
           )}
 
           {tab === 'profile' && (
-            <form onSubmit={handleSaveProfile} className="bg-white border border-slate-200 rounded-xl p-6 max-w-2xl space-y-4">
-              <h2 className="font-display text-lg font-bold text-slate-900">Customer &amp; Business Profile</h2>
+            <form onSubmit={handleSaveProfile} className="glass-panel rounded-2xl p-6 max-w-2xl space-y-4">
+              <h2 className="font-display text-lg font-bold text-slate-950">Customer &amp; Business Profile</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Full Name</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Full Name</label>
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Nepali Phone Number</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Nepali Phone Number</label>
                   <input
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="+9779841234567"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Account Type</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Account Type</label>
                   <select
                     value={profileType}
                     onChange={(e) => setProfileType(e.target.value as any)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
                   >
                     <option value="farmer">Farmer / Agro Cooperative</option>
                     <option value="business">Wholesaler / Retailer / Business</option>
@@ -1053,53 +1106,51 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Business / Cooperative Name</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Business / Cooperative Name</label>
                   <input
                     type="text"
                     value={businessName}
                     onChange={(e) => setBusinessName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
                   />
                 </div>
                 <CitySelect label="Primary City" value={city} onChange={setCity} />
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1.5">Street / Tole Address</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Street / Tole Address</label>
                   <input
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
                   />
                 </div>
               </div>
-              <button
+              <motion.button
                 type="submit"
+                whileTap={{ scale: 0.97 }}
                 disabled={savingProfile}
-                className="px-5 py-2.5 bg-slate-900 text-white text-xs font-semibold rounded-lg"
+                className="px-5 py-2.5 bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl"
               >
                 {savingProfile ? 'Saving...' : 'Save Profile'}
-              </button>
+              </motion.button>
             </form>
           )}
-        </>
+        </GlassViewTransition>
       )}
 
       {/* Booking Modal */}
-      {bookingDraft && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSubmitBooking}
-            className="bg-white rounded-2xl border border-slate-200 max-w-lg w-full p-6 space-y-4 shadow-xl"
-          >
+      <GlassModal open={Boolean(bookingDraft)} onClose={() => setBookingDraft(null)} maxWidthClass="max-w-lg">
+        {bookingDraft && (
+          <form onSubmit={handleSubmitBooking} className="p-6 space-y-4">
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-xs font-semibold text-emerald-700">
+                <div className="text-xs font-bold text-teal-800">
                   {bookingDraft.match.score}% Compatibility Match
                 </div>
-                <h3 className="font-display text-lg font-bold text-slate-900 mt-0.5">
+                <h3 className="font-display text-lg font-bold text-slate-950 mt-0.5">
                   Book {bookingDraft.route.vehicle.makeModel}
                 </h3>
-                <div className="text-xs text-slate-500">
+                <div className="text-xs text-slate-700">
                   {bookingDraft.route.returnOriginCity} → {bookingDraft.route.returnDestinationCity} · Max available{' '}
                   {bookingDraft.route.availableReturnCapacityKg.toLocaleString()} kg
                 </div>
@@ -1107,7 +1158,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
               <button
                 type="button"
                 onClick={() => setBookingDraft(null)}
-                className="text-xs font-semibold text-slate-400 hover:text-slate-700"
+                className="text-xs font-semibold text-slate-600 hover:text-slate-950"
               >
                 Close
               </button>
@@ -1115,7 +1166,7 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Weight to Book (kg)
                 </label>
                 <input
@@ -1125,11 +1176,11 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                   max={bookingDraft.route.availableReturnCapacityKg}
                   value={bookedWeightKg}
                   onChange={(e) => setBookedWeightKg(Number(e.target.value) || 10)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                  className="glass-input w-full px-3 py-2 rounded-xl text-sm font-mono"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Your Offer (NPR) · Est. {formatNpr(bookingDraft.match.estimatedPriceNpr)}
                 </label>
                 <input
@@ -1138,19 +1189,19 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                   min={500}
                   value={offerNpr}
                   onChange={(e) => setOfferNpr(Number(e.target.value) || 500)}
-                  className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono"
+                  className="glass-input w-full px-3 py-2 rounded-xl text-sm font-mono"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Settlement Method
               </label>
               <select
                 value={gateway}
                 onChange={(e) => setGateway(e.target.value as any)}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                className="glass-input w-full px-3 py-2 rounded-xl text-sm"
               >
                 <option value="cash_on_delivery">Cash on Delivery (Active)</option>
                 <option value="bank_transfer">Direct Bank Transfer (Active)</option>
@@ -1159,20 +1210,20 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
                 <option value="fonepay">Fonepay QR (Requires Merchant Code)</option>
               </select>
               {['esewa', 'khalti', 'fonepay'].includes(gateway) && (
-                <p className="mt-1 text-[11px] text-amber-700">
+                <p className="mt-1 text-[11px] font-medium text-amber-800">
                   Note: Digital gateway credentials are not yet configured in environment variables; booking will be recorded as pending settlement.
                 </p>
               )}
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Pickup Note for Driver</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Pickup Note for Driver</label>
               <input
                 type="text"
                 value={bookingNotes}
                 onChange={(e) => setBookingNotes(e.target.value)}
                 placeholder="Loading dock timing or contact person..."
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="glass-input w-full px-3 py-2 rounded-xl text-sm"
               />
             </div>
 
@@ -1180,36 +1231,34 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
               <button
                 type="button"
                 onClick={() => setBookingDraft(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600"
+                className="px-4 py-2 text-xs font-semibold text-slate-700"
               >
                 Cancel
               </button>
-              <button
+              <motion.button
                 type="submit"
+                whileTap={{ scale: 0.97 }}
                 disabled={submittingBooking}
-                className="px-5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold rounded-lg"
+                className="px-5 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-xl"
               >
                 {submittingBooking ? 'Submitting...' : 'Submit Booking Request'}
-              </button>
+              </motion.button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </GlassModal>
 
       {/* Review Modal */}
-      {reviewDraft && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSubmitReview}
-            className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-xl"
-          >
-            <h3 className="font-display text-lg font-bold text-slate-900">Rate Transport Operator</h3>
+      <GlassModal open={Boolean(reviewDraft)} onClose={() => setReviewDraft(null)} maxWidthClass="max-w-md">
+        {reviewDraft && (
+          <form onSubmit={handleSubmitReview} className="p-6 space-y-4">
+            <h3 className="font-display text-lg font-bold text-slate-950">Rate Transport Operator</h3>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Rating (1–5)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Rating (1–5)</label>
               <select
                 value={reviewDraft.rating}
                 onChange={(e) => setReviewDraft({ ...reviewDraft, rating: Number(e.target.value) })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="glass-input w-full px-3 py-2 rounded-xl text-sm"
               >
                 {[5, 4, 3, 2, 1].map((n) => (
                   <option key={n} value={n}>
@@ -1219,66 +1268,131 @@ export const CustomerDashboard: React.FC<CustomerDashboardProps> = ({ onGlobalRe
               </select>
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Review Comment</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Review Comment</label>
               <textarea
                 rows={3}
                 value={reviewDraft.comment}
                 onChange={(e) => setReviewDraft({ ...reviewDraft, comment: e.target.value })}
                 placeholder="How was timeliness, cargo care, and communication?"
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="glass-input w-full px-3 py-2 rounded-xl text-sm"
               />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setReviewDraft(null)} className="px-4 py-2 text-xs text-slate-600">
+              <button type="button" onClick={() => setReviewDraft(null)} className="px-4 py-2 text-xs font-semibold text-slate-700">
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg">
+              <button type="submit" className="px-4 py-2 bg-slate-950 text-white text-xs font-semibold rounded-xl">
                 Submit Review
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </GlassModal>
 
       {/* Dispute Modal */}
-      {disputeDraft && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSubmitDispute}
-            className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-xl"
-          >
-            <h3 className="font-display text-lg font-bold text-slate-900">Report Shipment Dispute</h3>
+      <GlassModal open={Boolean(disputeDraft)} onClose={() => setDisputeDraft(null)} maxWidthClass="max-w-md">
+        {disputeDraft && (
+          <form onSubmit={handleSubmitDispute} className="p-6 space-y-4">
+            <h3 className="font-display text-lg font-bold text-slate-950">Report Shipment Dispute</h3>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Reason</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Reason</label>
               <input
                 type="text"
                 required
                 value={disputeDraft.reason}
                 onChange={(e) => setDisputeDraft({ ...disputeDraft, reason: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="glass-input w-full px-3 py-2 rounded-xl text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Details</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Details</label>
               <textarea
                 rows={3}
                 required
                 value={disputeDraft.description}
                 onChange={(e) => setDisputeDraft({ ...disputeDraft, description: e.target.value })}
-                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                className="glass-input w-full px-3 py-2 rounded-xl text-sm"
               />
             </div>
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setDisputeDraft(null)} className="px-4 py-2 text-xs text-slate-600">
+              <button type="button" onClick={() => setDisputeDraft(null)} className="px-4 py-2 text-xs font-semibold text-slate-700">
                 Cancel
               </button>
-              <button type="submit" className="px-4 py-2 bg-red-700 text-white text-xs font-semibold rounded-lg">
+              <button type="submit" className="px-4 py-2 bg-red-700 text-white text-xs font-semibold rounded-xl">
                 Submit Dispute
               </button>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </GlassModal>
+
+      {/* Minimalistic Booking Receipt Modal */}
+      <GlassModal open={Boolean(receiptBooking)} onClose={() => setReceiptBooking(null)} maxWidthClass="max-w-md">
+        {receiptBooking && (
+          <div className="p-6 space-y-4">
+            <div className="flex items-start justify-between border-b border-slate-900/10 pb-3">
+              <div>
+                <div className="text-xs font-semibold text-teal-800">Dobato Freight Receipt</div>
+                <h3 className="font-display text-lg font-bold text-slate-950 font-mono">
+                  {receiptBooking.bookingCode}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceiptBooking(null)}
+                className="text-xs font-semibold text-slate-600 hover:text-slate-950"
+              >
+                Close
+              </button>
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-600">Cargo</span>
+                <span className="font-semibold text-slate-950">{receiptBooking.cargo?.title}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Corridor</span>
+                <span className="font-semibold text-slate-950">
+                  {receiptBooking.cargo?.pickupCity} → {receiptBooking.cargo?.deliveryCity}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Weight &amp; Vehicle</span>
+                <span className="font-mono text-slate-950">
+                  {receiptBooking.bookedWeightKg?.toLocaleString()} kg · {receiptBooking.vehicle?.registrationNumber}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Date (AD / BS)</span>
+                <span className="font-mono text-slate-950">
+                  {formatDualDate(receiptBooking.cargo?.pickupDate, lang).ad} /{' '}
+                  {formatDualDate(receiptBooking.cargo?.pickupDate, lang).bs}
+                </span>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-slate-900/10">
+                <span className="text-slate-600">Total Freight</span>
+                <span className="font-mono font-bold text-slate-950">
+                  {formatNpr(receiptBooking.agreedPriceNpr)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Escrow Status</span>
+                <span className="font-semibold text-teal-800 capitalize">
+                  {String(receiptBooking.payment?.escrowStatus || 'pending').replace(/_/g, ' ')} ({receiptBooking.payment?.gateway})
+                </span>
+              </div>
+              {(receiptBooking.pickupOtp || receiptBooking.deliveryOtp) && (
+                <div className="flex justify-between">
+                  <span className="text-slate-600">Handover PINs</span>
+                  <span className="font-mono font-semibold text-slate-950">
+                    Pickup {receiptBooking.pickupOtp} · Delivery {receiptBooking.deliveryOtp}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </GlassModal>
     </div>
   );
 };

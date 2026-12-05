@@ -25,8 +25,8 @@ import {
 import { ensureSeedData } from '../db/seed.ts';
 import { getUserBundle } from '../db/users.ts';
 import { AuthRequest, requireAuth } from '../middleware/auth.ts';
-import { estimateTransportPrice, evaluateMatch, RouteCandidate } from '../shared/matchingEngine.ts';
-import { findCity, getRouteDistanceKm, isValidNepaliPhone } from '../shared/nepalData.ts';
+import { estimateDeadheadSavings, estimateTransportPrice, evaluateMatch, RouteCandidate } from '../shared/matchingEngine.ts';
+import { findCity, getRouteDistanceKm, HIGHWAY_ADVISORIES, isValidNepaliPhone } from '../shared/nepalData.ts';
 import { signAdminSessionToken, signDemoSessionToken } from './adminAuth.ts';
 import { chatRouter } from './chatRoutes.ts';
 import { adminRouter } from './adminRoutes.ts';
@@ -152,6 +152,7 @@ apiRouter.get('/public/marketplace', async (_req, res) => {
         vehicleModel: s.vehicle.makeModel,
         updates: allUpdates.filter((u) => u.shipmentId === s.shipment.id),
       })),
+      advisories: HIGHWAY_ADVISORIES,
       integrations: {
         esewaConfigured: Boolean(process.env.ESEWA_MERCHANT_CODE && process.env.ESEWA_SECRET_KEY),
         khaltiConfigured: Boolean(process.env.KHALTI_SECRET_KEY),
@@ -646,6 +647,15 @@ apiRouter.get('/operator/dashboard', requireAuth, async (req: AuthRequest, res) 
       .filter((b) => ['confirmed', 'pickup_scheduled', 'picked_up', 'in_transit', 'delivered', 'completed'].includes(b.booking.status))
       .reduce((acc, b) => acc + b.booking.agreedPriceNpr, 0);
 
+    const deadheadSavingsNpr = routeCandidates.reduce(
+      (sum, r) =>
+        sum +
+        (r.estimatedFuelSavedNpr && r.estimatedFuelSavedNpr > 0
+          ? r.estimatedFuelSavedNpr
+          : estimateDeadheadSavings(r.routeDistanceKm, r.vehicle.vehicleType).fuelCostSavedNpr),
+      0
+    );
+
     res.json({
       company: company || null,
       vehicles: myVehicles.map((v) => ({
@@ -653,24 +663,28 @@ apiRouter.get('/operator/dashboard', requireAuth, async (req: AuthRequest, res) 
         documents: docs.filter((d) => d.vehicleId === v.id),
       })),
       routes: myRoutes,
-      bookings: myBookings.map((b) => ({
-        ...b.booking,
-        cargo: b.cargo,
-        customerName: b.customer.fullName || b.customer.email,
-        customerPhone: b.customer.phone,
-        vehicle: b.vehicle,
-        route: b.route,
-        shipment: b.shipment
-          ? { ...b.shipment, updates: updates.filter((u) => u.shipmentId === b.shipment!.id) }
-          : null,
-        negotiations: negotiations.filter((n) => n.bookingId === b.booking.id),
-      })),
+      bookings: myBookings.map((b) => {
+        const { pickupOtp: _po, deliveryOtp: _do, ...safeBooking } = b.booking;
+        return {
+          ...safeBooking,
+          cargo: b.cargo,
+          customerName: b.customer.fullName || b.customer.email,
+          customerPhone: b.customer.phone,
+          vehicle: b.vehicle,
+          route: b.route,
+          shipment: b.shipment
+            ? { ...b.shipment, updates: updates.filter((u) => u.shipmentId === b.shipment!.id) }
+            : null,
+          negotiations: negotiations.filter((n) => n.bookingId === b.booking.id),
+        };
+      }),
       nextReturnOpportunities,
       metrics: {
         totalVehicles: myVehicles.length,
         activeTrips: routeCandidates.length,
         totalAvailableReturnKg: routeCandidates.reduce((s, r) => s + r.availableReturnCapacityKg, 0),
         earningsNpr,
+        deadheadSavingsNpr,
       },
     });
   } catch (error: any) {
@@ -814,6 +828,9 @@ const createRouteSchema = z.object({
   minPriceNpr: z.coerce.number().int().min(500).max(500000).default(4000),
   minBookingKg: z.coerce.number().int().min(20).max(20000).default(200),
   isNegotiable: z.boolean().default(true),
+  corridorStops: z.array(z.string().min(2).max(80)).max(8).optional(),
+  isRecurringWeekly: z.boolean().default(false),
+  recurringDays: z.array(z.string().min(2).max(12)).max(7).optional(),
 });
 
 apiRouter.post('/operator/routes', requireAuth, async (req: AuthRequest, res) => {
@@ -845,6 +862,7 @@ apiRouter.post('/operator/routes', requireAuth, async (req: AuthRequest, res) =>
     const retOrig = d.returnOriginCity || d.destinationCity;
     const retDest = d.returnDestinationCity || d.originCity;
     const distanceKm = getRouteDistanceKm(retOrig, retDest);
+    const savings = estimateDeadheadSavings(distanceKm, vehicle.vehicleType);
 
     const [createdRoute] = await db
       .insert(vehicleRoutes)
@@ -866,6 +884,10 @@ apiRouter.post('/operator/routes', requireAuth, async (req: AuthRequest, res) =>
         minBookingKg: d.minBookingKg,
         isNegotiable: d.isNegotiable,
         routeDistanceKm: distanceKm,
+        corridorStops: d.corridorStops || [],
+        isRecurringWeekly: d.isRecurringWeekly,
+        recurringDays: d.recurringDays || [],
+        estimatedFuelSavedNpr: savings.fuelCostSavedNpr,
         status: 'scheduled',
       })
       .returning();
@@ -1150,6 +1172,7 @@ apiRouter.post('/bookings', requireAuth, async (req: AuthRequest, res) => {
         matchScore: matchEval.score,
         matchSummary: matchEval.explanation,
         status: isNegotiating ? 'negotiating' : 'pending',
+        preferredGateway: d.gateway,
         notes: d.notes || '',
       })
       .returning();
@@ -1312,11 +1335,16 @@ apiRouter.post('/bookings/:id/negotiate', requireAuth, async (req: AuthRequest, 
         })
         .where(eq(vehicles.id, booking.vehicleId));
 
+      const pickupOtp = String(Math.floor(1000 + Math.random() * 9000));
+      const deliveryOtp = String(Math.floor(1000 + Math.random() * 9000));
+
       const [confirmedBooking] = await tx
         .update(bookings)
         .set({
           status: 'confirmed',
           agreedPriceNpr: finalPrice,
+          pickupOtp,
+          deliveryOtp,
           updatedAt: new Date(),
         })
         .where(eq(bookings.id, bookingId))
@@ -1373,9 +1401,10 @@ apiRouter.post('/bookings/:id/negotiate', requireAuth, async (req: AuthRequest, 
         amountNpr: finalPrice,
         platformFeeNpr,
         netOperatorNpr: finalPrice - platformFeeNpr,
-        gateway: 'cash_on_delivery',
+        gateway: booking.preferredGateway || 'cash_on_delivery',
         gatewayStatus: 'pending_settlement',
-        referenceNote: 'Settlement scheduled upon verified delivery. Online gateways await merchant API keys.',
+        escrowStatus: 'pending',
+        referenceNote: 'Hold in escrow or settle on verified delivery.',
       });
 
       const targetUser = isOperator ? booking.customerId : booking.operatorId;
@@ -1406,6 +1435,53 @@ apiRouter.post('/bookings/:id/negotiate', requireAuth, async (req: AuthRequest, 
   }
 });
 
+const escrowHoldSchema = z.object({
+  gateway: z.enum(['esewa', 'khalti', 'fonepay', 'bank_transfer', 'cash_on_delivery']).default('esewa'),
+});
+
+apiRouter.post('/bookings/:id/escrow', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const bookingId = Number(req.params.id);
+    const parsed = escrowHoldSchema.safeParse(req.body);
+    if (!Number.isFinite(bookingId) || !parsed.success) {
+      return res.status(400).json({ error: 'Invalid escrow request.' });
+    }
+
+    const userId = req.dbUser!.id;
+    const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
+    if (!booking || booking.customerId !== userId) {
+      return res.status(403).json({ error: 'Only the booking customer can lock payment in escrow.' });
+    }
+
+    const [updatedPayment] = await db
+      .update(payments)
+      .set({
+        gateway: parsed.data.gateway,
+        escrowStatus: 'held_in_escrow',
+        gatewayStatus: 'pending_settlement',
+        referenceNote: `Held in Dobato Escrow (${parsed.data.gateway}). Releases on delivery confirmation.`,
+      })
+      .where(eq(payments.bookingId, bookingId))
+      .returning();
+
+    await db.insert(notifications).values({
+      userId: booking.operatorId,
+      title: `Escrow Secured (${booking.bookingCode})`,
+      message: `NPR ${booking.agreedPriceNpr.toLocaleString()} held in escrow via ${parsed.data.gateway}.`,
+      type: 'booking',
+      relatedId: bookingId,
+    });
+    broadcastToUsers([booking.operatorId], 'notification:new', {
+      title: `Escrow Secured (${booking.bookingCode})`,
+    });
+
+    res.json({ payment: updatedPayment });
+  } catch (error: any) {
+    console.error('Escrow hold error:', error);
+    res.status(500).json({ error: error.message || 'Failed to hold payment in escrow.' });
+  }
+});
+
 const statusUpdateSchema = z.object({
   status: z.enum([
     'pickup_scheduled',
@@ -1418,6 +1494,10 @@ const statusUpdateSchema = z.object({
   ]),
   locationName: z.string().min(2).max(100).optional(),
   notes: z.string().max(400).optional(),
+  otp: z.string().max(8).optional(),
+  photoUrl: z.string().max(2500000).optional(),
+  lat: z.coerce.number().min(-90).max(90).optional(),
+  lng: z.coerce.number().min(-180).max(180).optional(),
 });
 
 apiRouter.post('/bookings/:id/status', requireAuth, async (req: AuthRequest, res) => {
@@ -1430,6 +1510,10 @@ apiRouter.post('/bookings/:id/status', requireAuth, async (req: AuthRequest, res
 
     const userId = req.dbUser!.id;
     const d = parsed.data;
+
+    if (d.photoUrl && !d.photoUrl.startsWith('data:image/')) {
+      return res.status(400).json({ error: 'Invalid proof photo format.' });
+    }
 
     const [booking] = await db.select().from(bookings).where(eq(bookings.id, bookingId)).limit(1);
     if (!booking) {
@@ -1449,6 +1533,19 @@ apiRouter.post('/bookings/:id/status', requireAuth, async (req: AuthRequest, res
 
     if (d.status === 'completed' && !isCustomer) {
       return res.status(403).json({ error: 'Only the customer can confirm final delivery completion.' });
+    }
+
+    // Handover OTP verification when provided
+    let otpNote = '';
+    if (d.otp && d.otp.trim()) {
+      const cleanOtp = d.otp.trim();
+      if (d.status === 'picked_up' && booking.pickupOtp && cleanOtp !== booking.pickupOtp) {
+        return res.status(400).json({ error: 'Incorrect Pickup OTP. Ask shipper for the 4-digit Pickup PIN.' });
+      }
+      if (d.status === 'delivered' && booking.deliveryOtp && cleanOtp !== booking.deliveryOtp) {
+        return res.status(400).json({ error: 'Incorrect Delivery OTP. Ask receiver for the 4-digit Delivery PIN.' });
+      }
+      otpNote = ' · OTP Verified';
     }
 
     const result = await db.transaction(async (tx) => {
@@ -1501,6 +1598,15 @@ apiRouter.post('/bookings/:id/status', requireAuth, async (req: AuthRequest, res
             totalEarningsNpr: sql`${transportCompanies.totalEarningsNpr} + ${booking.agreedPriceNpr}`,
           })
           .where(eq(transportCompanies.userId, booking.operatorId));
+
+        await tx
+          .update(payments)
+          .set({
+            escrowStatus: 'released',
+            gatewayStatus: 'cod_recorded',
+            referenceNote: 'Escrow released to operator upon customer delivery confirmation.',
+          })
+          .where(eq(payments.bookingId, bookingId));
       }
 
       const [shipment] = await tx
@@ -1510,10 +1616,12 @@ apiRouter.post('/bookings/:id/status', requireAuth, async (req: AuthRequest, res
         .limit(1);
 
       if (shipment) {
+        const hasGps = typeof d.lat === 'number' && typeof d.lng === 'number';
         const cityMatch = d.locationName ? findCity(d.locationName) : undefined;
         const nextCity = d.locationName || shipment.lastReportedCity;
-        const nextLat = cityMatch?.lat ?? shipment.lastReportedLat;
-        const nextLng = cityMatch?.lng ?? shipment.lastReportedLng;
+        const nextLat = hasGps ? d.lat! : (cityMatch?.lat ?? shipment.lastReportedLat);
+        const nextLng = hasGps ? d.lng! : (cityMatch?.lng ?? shipment.lastReportedLng);
+        const sourceType = hasGps ? 'phone_gps' : 'manual_driver';
 
         await tx
           .update(shipments)
@@ -1522,7 +1630,10 @@ apiRouter.post('/bookings/:id/status', requireAuth, async (req: AuthRequest, res
             lastReportedCity: nextCity,
             lastReportedLat: nextLat,
             lastReportedLng: nextLng,
-            locationSource: 'manual_driver',
+            locationSource: sourceType,
+            ...(hasGps ? { driverGpsLat: d.lat, driverGpsLng: d.lng } : {}),
+            ...(d.status === 'picked_up' && d.photoUrl ? { pickupPhotoUrl: d.photoUrl } : {}),
+            ...(d.status === 'delivered' && d.photoUrl ? { deliveryPhotoUrl: d.photoUrl } : {}),
             ...(d.status === 'delivered' ? { deliveredAt: new Date() } : {}),
             ...(d.status === 'completed' ? { confirmedByCustomerAt: new Date() } : {}),
             updatedAt: new Date(),
@@ -1536,8 +1647,8 @@ apiRouter.post('/bookings/:id/status', requireAuth, async (req: AuthRequest, res
           locationName: nextCity,
           lat: nextLat,
           lng: nextLng,
-          sourceType: 'manual_driver',
-          notes: d.notes || `Status updated to ${d.status.replace('_', ' ')}.`,
+          sourceType,
+          notes: `${d.notes || `Status updated to ${d.status.replace('_', ' ')}.`}${otpNote}${d.photoUrl ? ' · Photo POD attached' : ''}`,
         });
       }
 

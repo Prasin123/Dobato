@@ -86,6 +86,22 @@ export async function ensureSeedData(): Promise<void> {
             }
           }
         }
+        // Backfill OTPs, escrow status, and route deadhead savings on existing seeded demo rows
+        const [existingDemoBooking] = await db
+          .select()
+          .from(bookings)
+          .where(eq(bookings.bookingCode, 'BKH-2083-1042'))
+          .limit(1);
+        if (existingDemoBooking && !existingDemoBooking.pickupOtp) {
+          await db
+            .update(bookings)
+            .set({ pickupOtp: '4821', deliveryOtp: '7394', preferredGateway: 'esewa' })
+            .where(eq(bookings.id, existingDemoBooking.id));
+          await db
+            .update(payments)
+            .set({ escrowStatus: 'held_in_escrow', gateway: 'esewa' })
+            .where(eq(payments.bookingId, existingDemoBooking.id));
+        }
         return;
       }
 
@@ -371,6 +387,10 @@ export async function ensureSeedData(): Promise<void> {
             minBookingKg: 300,
             isNegotiable: true,
             routeDistanceKm: 205,
+            corridorStops: ['Pokhara', 'Mugling', 'Kathmandu'],
+            isRecurringWeekly: true,
+            recurringDays: ['Sun', 'Wed'],
+            estimatedFuelSavedNpr: 3840,
             status: 'scheduled',
             isDemo: true,
           },
@@ -413,6 +433,10 @@ export async function ensureSeedData(): Promise<void> {
             minBookingKg: 200,
             isNegotiable: true,
             routeDistanceKm: 162,
+            corridorStops: ['Chitwan', 'Mugling', 'Kathmandu'],
+            isRecurringWeekly: true,
+            recurringDays: ['Mon', 'Thu'],
+            estimatedFuelSavedNpr: 1760,
             status: 'returning',
             isDemo: true,
           },
@@ -575,6 +599,9 @@ export async function ensureSeedData(): Promise<void> {
           matchSummary:
             '94% Match — Your 950 kg cargo fits available return capacity on Chitwan → Kathmandu.',
           status: 'in_transit',
+          pickupOtp: '4821',
+          deliveryOtp: '7394',
+          preferredGateway: 'esewa',
           notes: 'Pickup completed at Narayangadh Agro Mill.',
           isDemo: true,
         })
@@ -654,9 +681,10 @@ export async function ensureSeedData(): Promise<void> {
         amountNpr: 7000,
         platformFeeNpr: 350,
         netOperatorNpr: 6650,
-        gateway: 'cash_on_delivery',
-        gatewayStatus: 'cod_recorded',
-        referenceNote: 'Cash settlement on delivery at Kuleshwor Depot (eSewa/Khalti API not configured).',
+        gateway: 'esewa',
+        gatewayStatus: 'pending_settlement',
+        escrowStatus: 'held_in_escrow',
+        referenceNote: 'Escrow held via eSewa; released upon customer delivery confirmation.',
       });
 
       await db.insert(reviews).values({

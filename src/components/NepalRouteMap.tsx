@@ -70,15 +70,14 @@ export const NepalRouteMap: React.FC<NepalRouteMapProps> = ({
     group.clearLayers();
     const boundsPoints: L.LatLngExpression[] = [];
 
-    // Subtle hub dots for major Nepal corridors when no specific markers dominate
     if (markers.length === 0 && routes.length === 0) {
       NEPAL_CITIES.filter((c) => c.hubType === 'major').forEach((city) => {
         L.circleMarker([city.lat, city.lng], {
           radius: 6,
           color: '#0f172a',
           weight: 2,
-          fillColor: '#16a34a',
-          fillOpacity: 0.85,
+          fillColor: '#0f766e',
+          fillOpacity: 0.9,
         })
           .bindPopup(`<strong>${city.name}</strong><br/>${city.district}, ${city.province}`)
           .addTo(group);
@@ -86,7 +85,6 @@ export const NepalRouteMap: React.FC<NepalRouteMapProps> = ({
       });
     }
 
-    // Draw route lines
     routes.forEach((r) => {
       const a = findCity(r.returnOriginCity || r.originCity);
       const b = findCity(r.returnDestinationCity || r.destinationCity);
@@ -97,9 +95,9 @@ export const NepalRouteMap: React.FC<NepalRouteMapProps> = ({
             [b.lat, b.lng],
           ],
           {
-            color: r.isReturnLeg === false ? '#334155' : '#15803d',
+            color: r.isReturnLeg === false ? '#334155' : '#0f766e',
             weight: 3.5,
-            opacity: 0.85,
+            opacity: 0.9,
             dashArray: r.isReturnLeg === false ? '6 6' : undefined,
           }
         ).bindPopup(`<strong>${r.label}</strong>`);
@@ -117,9 +115,9 @@ export const NepalRouteMap: React.FC<NepalRouteMapProps> = ({
 
         L.circleMarker([b.lat, b.lng], {
           radius: 6,
-          color: '#15803d',
+          color: '#0f766e',
           weight: 2,
-          fillColor: '#16a34a',
+          fillColor: '#14b8a6',
           fillOpacity: 0.9,
         })
           .bindPopup(`Destination: ${b.name}`)
@@ -129,7 +127,6 @@ export const NepalRouteMap: React.FC<NepalRouteMapProps> = ({
       }
     });
 
-    // Draw markers
     markers.forEach((m) => {
       const cityInfo = findCity(m.city);
       const lat = m.lat ?? cityInfo?.lat;
@@ -138,9 +135,9 @@ export const NepalRouteMap: React.FC<NepalRouteMapProps> = ({
 
       const colorMap: Record<MapMarkerPoint['kind'], string> = {
         origin: '#0f172a',
-        destination: '#15803d',
+        destination: '#0f766e',
         pickup: '#0284c7',
-        delivery: '#15803d',
+        delivery: '#0f766e',
         manual_checkin: '#d97706',
         gps_verified: '#16a34a',
       };
@@ -174,20 +171,20 @@ export const NepalRouteMap: React.FC<NepalRouteMapProps> = ({
   }, [routes, markers, focusCity]);
 
   return (
-    <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100">
+    <div className="relative glass-panel rounded-2xl overflow-hidden">
       <div ref={containerRef} className={`w-full ${heightClass}`} />
-      <div className="px-3.5 py-2 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-        <div className="flex items-center gap-4">
+      <div className="glass-panel-subtle border-x-0 border-b-0 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-800">
+        <div className="flex items-center gap-4 font-medium">
           <span className="flex items-center gap-1.5">
-            <span className="inline-block w-3 h-0.5 bg-emerald-700" />
+            <span className="inline-block w-3 h-0.5 bg-teal-700" />
             Return Route (Dobato)
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="inline-block w-3 h-0.5 border-t-2 border-dashed border-slate-600" />
+            <span className="inline-block w-3 h-0.5 border-t-2 border-dashed border-slate-700" />
             Outbound Route
           </span>
         </div>
-        <span className="text-slate-500">OpenStreetMap · Nepal Highway Corridors</span>
+        <span className="text-slate-700 font-medium">OpenStreetMap · Nepal Highway Corridors</span>
       </div>
     </div>
   );

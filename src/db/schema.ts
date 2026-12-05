@@ -159,6 +159,10 @@ export const vehicleRoutes = pgTable(
     minBookingKg: integer('min_booking_kg').notNull().default(200),
     isNegotiable: boolean('is_negotiable').notNull().default(true),
     routeDistanceKm: integer('route_distance_km').notNull().default(200),
+    corridorStops: jsonb('corridor_stops').$type<string[]>().default([]),
+    isRecurringWeekly: boolean('is_recurring_weekly').notNull().default(false),
+    recurringDays: jsonb('recurring_days').$type<string[]>().default([]),
+    estimatedFuelSavedNpr: integer('estimated_fuel_saved_npr').notNull().default(0),
     status: text('status').notNull().default('scheduled'), // 'scheduled' | 'outbound' | 'returning' | 'completed' | 'cancelled'
     isDemo: boolean('is_demo').notNull().default(false),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -248,6 +252,9 @@ export const bookings = pgTable(
     matchScore: integer('match_score').notNull().default(0),
     matchSummary: text('match_summary').default(''),
     status: text('status').notNull().default('pending'), // 'pending' | 'negotiating' | 'confirmed' | 'pickup_scheduled' | 'picked_up' | 'in_transit' | 'delivered' | 'completed' | 'cancelled' | 'disputed'
+    pickupOtp: text('pickup_otp').default(''),
+    deliveryOtp: text('delivery_otp').default(''),
+    preferredGateway: text('preferred_gateway').notNull().default('cash_on_delivery'),
     notes: text('notes').default(''),
     isDemo: boolean('is_demo').notNull().default(false),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -292,7 +299,11 @@ export const shipments = pgTable('shipments', {
   lastReportedCity: text('last_reported_city').notNull(),
   lastReportedLat: doublePrecision('last_reported_lat').notNull(),
   lastReportedLng: doublePrecision('last_reported_lng').notNull(),
-  locationSource: text('location_source').notNull().default('manual_driver'), // 'manual_driver' | 'gps_hardware'
+  locationSource: text('location_source').notNull().default('manual_driver'), // 'manual_driver' | 'gps_hardware' | 'phone_gps'
+  pickupPhotoUrl: text('pickup_photo_url').default(''),
+  deliveryPhotoUrl: text('delivery_photo_url').default(''),
+  driverGpsLat: doublePrecision('driver_gps_lat'),
+  driverGpsLng: doublePrecision('driver_gps_lng'),
   isDelayed: boolean('is_delayed').notNull().default(false),
   estimatedDeliveryAt: text('estimated_delivery_at').notNull(),
   deliveredAt: timestamp('delivered_at'),
@@ -336,6 +347,7 @@ export const payments = pgTable('payments', {
   netOperatorNpr: integer('net_operator_npr').notNull(),
   gateway: text('gateway').notNull().default('cash_on_delivery'), // 'esewa' | 'khalti' | 'fonepay' | 'cash_on_delivery' | 'bank_transfer'
   gatewayStatus: text('gateway_status').notNull().default('pending_settlement'), // 'awaiting_gateway_credentials' | 'pending_settlement' | 'cod_recorded'
+  escrowStatus: text('escrow_status').notNull().default('pending'), // 'pending' | 'held_in_escrow' | 'released'
   referenceNote: text('reference_note').default(''),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });

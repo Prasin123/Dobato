@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { MessageSquare, Send } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { formatNpr } from '../shared/nepalData';
+import { EASE_OUT_IOS } from './GlassUI';
 
 interface ChatPanelProps {
   initialConversationId?: number | null;
@@ -70,7 +72,6 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ initialConversationId = nu
     }
   }, [selectedId, loadMessages]);
 
-  // Real-time WebSocket message & read updates (idempotent)
   useEffect(() => {
     if (!lastWsEvent) return;
     if (lastWsEvent.event === 'chat:message') {
@@ -129,40 +130,33 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ initialConversationId = nu
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200">
-        <div>
-          <h1 className="font-display text-2xl font-bold text-slate-900">Messages &amp; Booking Chat</h1>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Direct encrypted session messaging between cargo owners and transport operators.
-          </p>
-        </div>
-        <div className="text-xs font-mono text-slate-600">
-          Real-time channel: {wsConnected ? 'Connected' : 'Reconnecting'}
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-900/10">
+        <h1 className="font-display text-2xl font-bold text-slate-950">Messages</h1>
+        <div className="glass-panel-subtle px-3 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-800">
+          {wsConnected ? 'Connected' : 'Reconnecting'}
         </div>
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">{error}</div>
+        <div className="p-3.5 rounded-xl bg-red-50/90 border border-red-300 text-xs font-semibold text-red-900">
+          {error}
+        </div>
       )}
 
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
-        {/* Left: Conversation List */}
-        <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col">
-          <div className="p-4 border-b border-slate-100 text-xs font-semibold text-slate-700">
+      <div className="glass-panel rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
+        <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-slate-900/10 flex flex-col">
+          <div className="p-4 border-b border-slate-900/10 text-xs font-bold text-slate-800">
             Conversations ({conversations.length})
           </div>
           {loadingConvs ? (
-            <div className="p-6 text-xs text-slate-500">Loading conversations...</div>
+            <div className="p-6 text-xs text-slate-700">Loading...</div>
           ) : conversations.length === 0 ? (
             <div className="p-8 text-center">
-              <MessageSquare className="w-7 h-7 text-slate-300 mx-auto mb-2" />
-              <div className="text-xs font-semibold text-slate-700">No conversations yet</div>
-              <p className="text-xs text-slate-500 mt-1">
-                Start a chat from any vehicle listing, cargo request, or active booking.
-              </p>
+              <MessageSquare className="w-7 h-7 text-slate-400 mx-auto mb-2" />
+              <div className="text-xs font-semibold text-slate-900">No conversations yet</div>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100 overflow-y-auto max-h-[500px]">
+            <div className="divide-y divide-slate-900/10 overflow-y-auto max-h-[500px]">
               {conversations.map((c) => {
                 const isSelected = c.id === selectedId;
                 return (
@@ -171,7 +165,9 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ initialConversationId = nu
                     type="button"
                     onClick={() => setSelectedId(c.id)}
                     className={`w-full text-left p-4 transition-colors ${
-                      isSelected ? 'bg-slate-900 text-white' : 'hover:bg-slate-50 text-slate-900'
+                      isSelected
+                        ? 'bg-slate-950 text-white'
+                        : 'hover:bg-white/60 text-slate-950'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">
@@ -179,19 +175,16 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ initialConversationId = nu
                         {c.otherParticipant?.fullName}
                       </div>
                       {c.unreadCount > 0 && (
-                        <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-emerald-600 text-white shrink-0">
+                        <span className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-teal-600 text-white shrink-0">
                           {c.unreadCount}
                         </span>
                       )}
                     </div>
-                    <div className={`text-xs mt-0.5 truncate ${isSelected ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                    <div className={`text-xs mt-0.5 truncate font-medium ${isSelected ? 'text-teal-300' : 'text-teal-800'}`}>
                       {c.subject}
                     </div>
-                    <div className={`text-xs mt-1 truncate ${isSelected ? 'text-slate-300' : 'text-slate-500'}`}>
+                    <div className={`text-xs mt-1 truncate ${isSelected ? 'text-slate-200' : 'text-slate-700'}`}>
                       {c.lastMessagePreview}
-                    </div>
-                    <div className={`text-[11px] font-mono mt-1 ${isSelected ? 'text-slate-400' : 'text-slate-400'}`}>
-                      {new Date(c.lastMessageAt).toLocaleString()}
                     </div>
                   </button>
                 );
@@ -200,100 +193,106 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({ initialConversationId = nu
           )}
         </div>
 
-        {/* Right: Active Thread */}
         <div className="lg:col-span-8 flex flex-col justify-between">
           {!activeConv ? (
-            <div className="flex-1 flex items-center justify-center p-10 text-sm text-slate-500">
-              Select a conversation to view messages and coordinate pickup, delivery, or pricing.
+            <div className="flex-1 flex items-center justify-center p-10 text-sm text-slate-700 font-medium">
+              Select a conversation.
             </div>
           ) : (
             <>
-              <div className="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+              <div className="glass-panel-subtle border-x-0 border-t-0 p-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="font-display font-bold text-slate-900 text-sm">
+                  <div className="font-display font-bold text-slate-950 text-sm">
                     {activeConv.otherParticipant?.fullName} ·{' '}
-                    <span className="capitalize font-normal text-slate-500">
+                    <span className="capitalize font-medium text-slate-700">
                       {activeConv.otherParticipant?.role}
                     </span>
                   </div>
-                  <div className="text-xs text-emerald-700 font-medium mt-0.5">
+                  <div className="text-xs text-teal-800 font-semibold mt-0.5">
                     {activeConv.subject}
-                    {activeConv.bookingStatus ? ` · Booking ${activeConv.bookingStatus.replace('_', ' ')}` : ''}
+                    {activeConv.bookingStatus ? ` · ${activeConv.bookingStatus.replace('_', ' ')}` : ''}
                   </div>
                 </div>
                 {activeConv.bookingCode && (
-                  <span className="font-mono text-xs font-semibold text-slate-700">
+                  <span className="font-mono text-xs font-bold text-slate-900">
                     {activeConv.bookingCode}
                   </span>
                 )}
               </div>
 
-              <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-[390px] bg-slate-50/40">
+              <div className="flex-1 p-5 space-y-3 overflow-y-auto max-h-[390px] bg-white/30">
                 {loadingMsgs && messages.length === 0 ? (
-                  <div className="text-xs text-slate-500 text-center py-6">Loading messages...</div>
+                  <div className="text-xs text-slate-700 text-center py-6">Loading...</div>
                 ) : (
                   messages.map((m) => {
                     const isMine = m.senderId === dbUser?.id;
                     return (
-                      <div key={m.id} className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}>
+                      <motion.div
+                        key={m.id}
+                        initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ duration: 0.18, ease: EASE_OUT_IOS }}
+                        className={`flex ${isMine ? 'justify-end' : 'justify-start'}`}
+                      >
                         <div
-                          className={`max-w-[78%] rounded-xl px-4 py-2.5 text-sm border ${
+                          className={`max-w-[78%] rounded-2xl px-4 py-2.5 text-sm shadow-sm ${
                             isMine
-                              ? 'bg-slate-900 text-white border-slate-900'
-                              : 'bg-white text-slate-900 border-slate-200'
+                              ? 'glass-dark text-white'
+                              : 'bg-white/90 backdrop-blur-md text-slate-950 border border-slate-900/10'
                           }`}
                         >
                           {m.proposedPriceNpr && (
                             <div
-                              className={`text-xs font-mono font-semibold mb-1 ${
-                                isMine ? 'text-emerald-300' : 'text-emerald-700'
+                              className={`text-xs font-mono font-bold mb-1 ${
+                                isMine ? 'text-teal-300' : 'text-teal-800'
                               }`}
                             >
-                              Price Proposal: {formatNpr(m.proposedPriceNpr)}
+                              Offer: {formatNpr(m.proposedPriceNpr)}
                             </div>
                           )}
                           <p className="leading-relaxed whitespace-pre-wrap">{m.body}</p>
                           <div
                             className={`mt-1 text-[10px] font-mono flex items-center gap-2 ${
-                              isMine ? 'text-slate-400 justify-end' : 'text-slate-400'
+                              isMine ? 'text-slate-300 justify-end' : 'text-slate-600'
                             }`}
                           >
                             <span>{new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                             {isMine && <span>{m.isRead ? '· Read' : '· Sent'}</span>}
                           </div>
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })
                 )}
                 <div ref={bottomRef} />
               </div>
 
-              <form onSubmit={handleSend} className="p-4 border-t border-slate-200 bg-white space-y-2">
+              <form onSubmit={handleSend} className="glass-panel-subtle border-x-0 border-b-0 p-4">
                 <div className="flex flex-wrap gap-2">
                   <input
                     type="text"
                     value={text}
                     onChange={(e) => setText(e.target.value)}
-                    placeholder="Write pickup instructions, delivery time, or price discussion..."
-                    className="flex-1 min-w-[200px] px-3 py-2.5 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    placeholder="Write a message..."
+                    className="glass-input flex-1 min-w-[200px] px-3.5 py-2.5 rounded-xl text-sm"
                   />
                   <input
                     type="number"
                     min={100}
                     value={proposedPrice}
                     onChange={(e) => setProposedPrice(e.target.value)}
-                    placeholder="Optional NPR"
-                    className="w-32 px-3 py-2.5 border border-slate-300 rounded-lg text-xs font-mono"
+                    placeholder="Offer NPR"
+                    className="glass-input w-28 px-3 py-2.5 rounded-xl text-xs font-mono"
                   />
-                  <button
+                  <motion.button
                     type="submit"
+                    whileTap={{ scale: 0.96 }}
                     disabled={sending || !text.trim()}
-                    className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    className="px-4 py-2.5 bg-teal-700 hover:bg-teal-800 disabled:opacity-50 text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Send</span>
-                  </button>
+                  </motion.button>
                 </div>
               </form>
             </>

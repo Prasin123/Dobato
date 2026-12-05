@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { motion } from 'motion/react';
 import { AlertTriangle, Bell, Check, Lock, Shield, Trash2, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { formatNpr } from '../shared/nepalData';
+import { GlassSegmentedTabs, GlassViewTransition } from './GlassUI';
 
 interface AdminDashboardProps {
   onGlobalRefresh: () => Promise<void>;
@@ -228,29 +230,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
     }
   };
 
-  // Separate Admin Authentication Gate UI
+  // Separate Admin Authentication Gate UI (Obsidian Liquid Glass)
   if (sessionState.checked && !sessionState.sessionValid) {
     return (
       <div className="max-w-md mx-auto px-4 py-16">
         <form
           onSubmit={handlePasscodeSubmit}
-          className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4 shadow-sm"
+          className="glass-dark text-white rounded-2xl p-6 space-y-4"
         >
-          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+          <div className="flex items-center gap-2 text-xs font-semibold text-teal-300">
             <Lock className="w-4 h-4" />
-            <span>Separate Admin Authentication Required</span>
+            <span>Admin Verification</span>
           </div>
-          <h1 className="font-display text-xl font-bold text-slate-900">
-            {sessionState.configured ? 'Unlock Admin Control Panel' : 'Set Primary Admin Passcode'}
+          <h1 className="font-display text-xl font-bold text-white tracking-wide">
+            {sessionState.configured ? 'Unlock Admin Console' : 'Admin Console Login'}
           </h1>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Signed in as {dbUser?.email}. Enter any Admin Console passcode to unlock administrative actions (for now, any password or passcode works).
+          <p className="text-xs text-slate-200">
+            Signed in as {dbUser?.email}. Any password or passcode works right now.
           </p>
           {error && (
-            <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">{error}</div>
+            <div className="p-2.5 rounded-xl bg-red-950/80 border border-red-400/40 text-xs font-semibold text-red-200">
+              {error}
+            </div>
           )}
           <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Admin Passcode</label>
+            <label className="block text-xs font-semibold text-slate-200 mb-1">Admin Passcode</label>
             <input
               type="password"
               required
@@ -258,16 +262,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
               value={passcodeInput}
               onChange={(e) => setPasscodeInput(e.target.value)}
               placeholder="Enter any passcode..."
-              className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm font-mono"
+              className="w-full px-3 py-2.5 rounded-xl bg-slate-950/90 border border-white/20 text-sm font-mono text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-400"
             />
           </div>
-          <button
+          <motion.button
             type="submit"
+            whileTap={{ scale: 0.97 }}
             disabled={unlocking}
-            className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg"
+            className="w-full py-2.5 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold rounded-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
           >
             {unlocking ? 'Verifying...' : 'Verify & Open Admin Console'}
-          </button>
+          </motion.button>
         </form>
       </div>
     );
@@ -292,20 +297,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-900/10">
         <div>
-          <div className="text-xs font-medium text-emerald-700 inline-flex items-center gap-1.5">
+          <div className="text-xs font-semibold text-teal-800 inline-flex items-center gap-1.5">
             <Shield className="w-3.5 h-3.5" />
             <span>Dobato Central Control Panel · Admin Session Verified</span>
           </div>
-          <h1 className="font-display text-2xl font-bold text-slate-900 mt-0.5">
+          <h1 className="font-display text-2xl font-bold text-slate-950 mt-0.5">
             Marketplace Administration &amp; Safety
           </h1>
         </div>
         <button
           type="button"
           onClick={() => setAdminSessionToken(null)}
-          className="px-3 py-1.5 border border-slate-300 bg-white text-xs font-semibold text-slate-700 rounded-lg inline-flex items-center gap-1.5 self-start hover:bg-slate-50"
+          className="glass-input px-3.5 py-2 text-xs font-semibold text-slate-900 rounded-xl inline-flex items-center gap-1.5 self-start hover:bg-white"
         >
           <Lock className="w-3.5 h-3.5" />
           <span>Lock Admin Session</span>
@@ -313,49 +318,44 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
       </div>
 
       {/* Navigation Tabs covering all 10 Admin Modules */}
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
-        {[
+      <GlassSegmentedTabs
+        layoutId="admin-tab"
+        activeId={tab}
+        onChange={setTab}
+        items={[
           { id: 'overview', label: 'Overview' },
           { id: 'users', label: 'Users' },
           { id: 'vehicles', label: 'Vehicles & Docs' },
           { id: 'cargo', label: 'Cargo Listings' },
           { id: 'bookings', label: 'Bookings' },
           { id: 'shipments', label: 'Shipments' },
-          { id: 'reports', label: `Reports & Disputes (${(data?.analytics?.openDisputes ?? 0) + (data?.analytics?.openReports ?? 0)})` },
+          {
+            id: 'reports',
+            label: `Reports & Disputes (${(data?.analytics?.openDisputes ?? 0) + (data?.analytics?.openReports ?? 0)})`,
+          },
           { id: 'analytics', label: 'Analytics' },
           { id: 'announcements', label: 'Announcements' },
           { id: 'permissions', label: 'Roles & Permissions' },
-        ].map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id as AdminTab)}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              tab === item.id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+        ]}
+      />
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-800">
+        <div className="p-3.5 rounded-xl bg-red-50/90 border border-red-300 text-xs font-semibold text-red-900">
           {error}
         </div>
       )}
       {banner && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-medium text-emerald-900">
+        <div className="p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-300 text-xs font-semibold text-emerald-950">
           {banner}
         </div>
       )}
 
       {loading && !data ? (
-        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+        <div className="glass-panel rounded-2xl p-10 text-center text-sm font-medium text-slate-700">
           Loading administrative marketplace state...
         </div>
       ) : (
-        <>
+        <GlassViewTransition viewKey={tab}>
           {/* 1. Overview Dashboard */}
           {tab === 'overview' && (
             <div className="space-y-6">
@@ -370,15 +370,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                   { label: 'Pending Verifications', val: data?.analytics?.pendingVerifications ?? 0, highlight: 'amber' },
                   { label: 'Confirmed Platform GMV', val: formatNpr(data?.analytics?.totalGmvNpr ?? 0), highlight: 'green' },
                 ].map((kpi) => (
-                  <div key={kpi.label} className="bg-white border border-slate-200 rounded-xl p-4">
-                    <div className="text-xs text-slate-500">{kpi.label}</div>
+                  <div key={kpi.label} className="glass-panel rounded-2xl p-4">
+                    <div className="text-xs font-semibold text-slate-700">{kpi.label}</div>
                     <div
                       className={`mt-1.5 font-mono text-2xl font-bold tabular-nums ${
                         kpi.highlight === 'amber'
-                          ? 'text-amber-700'
+                          ? 'text-amber-800'
                           : kpi.highlight === 'green'
-                            ? 'text-emerald-700'
-                            : 'text-slate-900'
+                            ? 'text-teal-800'
+                            : 'text-slate-950'
                       }`}
                     >
                       {kpi.val}
@@ -388,43 +388,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="bg-white border border-slate-200 rounded-xl p-5">
-                  <div className="text-xs font-semibold text-slate-700">Pending Verifications</div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {data?.analytics?.pendingCompanies ?? 0} transport companies and {data?.analytics?.pendingVehicles ?? 0} vehicles awaiting review.
+                <div className="glass-panel rounded-2xl p-5">
+                  <div className="text-xs font-bold text-slate-800">Pending Verifications</div>
+                  <p className="text-xs text-slate-700 mt-1">
+                    {data?.analytics?.pendingCompanies ?? 0} companies · {data?.analytics?.pendingVehicles ?? 0} vehicles
                   </p>
                   <button
                     type="button"
                     onClick={() => setTab('vehicles')}
-                    className="mt-3 text-xs font-semibold text-emerald-700"
+                    className="mt-3 text-xs font-bold text-teal-800 hover:text-teal-950"
                   >
-                    Review Submissions →
+                    Review →
                   </button>
                 </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-5">
-                  <div className="text-xs font-semibold text-slate-700">Reports &amp; Disputes</div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {data?.analytics?.openDisputes ?? 0} open booking disputes and {data?.analytics?.openReports ?? 0} reported listings/accounts.
+                <div className="glass-panel rounded-2xl p-5">
+                  <div className="text-xs font-bold text-slate-800">Reports &amp; Disputes</div>
+                  <p className="text-xs text-slate-700 mt-1">
+                    {data?.analytics?.openDisputes ?? 0} disputes · {data?.analytics?.openReports ?? 0} reports
                   </p>
                   <button
                     type="button"
                     onClick={() => setTab('reports')}
-                    className="mt-3 text-xs font-semibold text-emerald-700"
+                    className="mt-3 text-xs font-bold text-teal-800 hover:text-teal-950"
                   >
-                    Investigate Queue →
+                    Investigate →
                   </button>
                 </div>
-                <div className="bg-white border border-slate-200 rounded-xl p-5">
-                  <div className="text-xs font-semibold text-slate-700">Delayed Shipments Monitor</div>
-                  <p className="text-xs text-slate-500 mt-1">
-                    {data?.analytics?.delayedShipments ?? 0} shipment(s) flagged or past estimated arrival date.
+                <div className="glass-panel rounded-2xl p-5">
+                  <div className="text-xs font-bold text-slate-800">Delayed Shipments</div>
+                  <p className="text-xs text-slate-700 mt-1">
+                    {data?.analytics?.delayedShipments ?? 0} shipment(s) flagged
                   </p>
                   <button
                     type="button"
                     onClick={() => setTab('shipments')}
-                    className="mt-3 text-xs font-semibold text-emerald-700"
+                    className="mt-3 text-xs font-bold text-teal-800 hover:text-teal-950"
                   >
-                    Inspect Shipments →
+                    Inspect →
                   </button>
                 </div>
               </div>
@@ -434,18 +434,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
           {/* 2. User Management */}
           {tab === 'users' && (
             <div className="space-y-4">
-              <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center gap-3">
+              <div className="glass-panel rounded-2xl p-4 flex flex-wrap items-center gap-3">
                 <input
                   type="text"
                   value={userQuery}
                   onChange={(e) => setUserQuery(e.target.value)}
                   placeholder="Search users by name, email, or phone..."
-                  className="flex-1 min-w-[220px] px-3 py-2 border border-slate-300 rounded-lg text-xs"
+                  className="glass-input flex-1 min-w-[220px] px-3 py-2 rounded-xl text-xs"
                 />
                 <select
                   value={userRoleFilter}
                   onChange={(e) => setUserRoleFilter(e.target.value)}
-                  className="px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white"
+                  className="glass-input px-3 py-2 rounded-xl text-xs"
                 >
                   <option value="all">All Roles</option>
                   <option value="customer">Customers</option>
@@ -454,30 +454,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                 </select>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+              <div className="glass-panel rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <thead className="glass-panel-subtle border-x-0 border-t-0 text-slate-800">
                     <tr>
-                      <th className="py-3 px-4 font-semibold">Name &amp; Phone</th>
-                      <th className="py-3 px-4 font-semibold">Email</th>
-                      <th className="py-3 px-4 font-semibold">Role</th>
-                      <th className="py-3 px-4 font-semibold">Status</th>
-                      <th className="py-3 px-4 font-semibold text-right">Actions</th>
+                      <th className="py-3 px-4 font-bold">Name &amp; Phone</th>
+                      <th className="py-3 px-4 font-bold">Email</th>
+                      <th className="py-3 px-4 font-bold">Role</th>
+                      <th className="py-3 px-4 font-bold">Status</th>
+                      <th className="py-3 px-4 font-bold text-right">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-900/10">
                     {filteredUsers.map((u: any) => (
-                      <tr key={u.id} className="hover:bg-slate-50">
+                      <tr key={u.id} className="hover:bg-white/60 transition-colors">
                         <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-900">{u.fullName || 'Unnamed'}</div>
-                          <div className="font-mono text-[11px] text-slate-500">{u.phone || 'No phone'}</div>
+                          <div className="font-bold text-slate-950">{u.fullName || 'Unnamed'}</div>
+                          <div className="font-mono text-[11px] text-slate-700">{u.phone || 'No phone'}</div>
                         </td>
-                        <td className="py-3 px-4 font-mono text-slate-600">{u.email}</td>
-                        <td className="py-3 px-4 capitalize">{u.role}</td>
-                        <td className="py-3 px-4">
+                        <td className="py-3 px-4 font-mono text-slate-800">{u.email}</td>
+                        <td className="py-3 px-4 capitalize font-semibold text-slate-900">{u.role}</td>
+                        <td className="py-3 px-4 font-medium text-slate-800">
                           <span>{u.isVerified ? 'Verified' : 'Unverified'}</span>
                           <span aria-hidden="true"> · </span>
-                          <span className={u.isSuspended ? 'text-red-700 font-semibold' : !u.isActive ? 'text-slate-400' : 'text-emerald-700'}>
+                          <span className={u.isSuspended ? 'text-red-800 font-bold' : !u.isActive ? 'text-slate-600' : 'text-teal-800 font-bold'}>
                             {u.isSuspended ? 'Suspended' : !u.isActive ? 'Deactivated' : 'Active'}
                           </span>
                         </td>
@@ -487,21 +487,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                               <button
                                 type="button"
                                 onClick={() => handleUserStatus(u.id, { isVerified: !u.isVerified })}
-                                className="px-2.5 py-1 rounded border border-slate-300 text-slate-700 font-semibold hover:bg-slate-100"
+                                className="glass-input px-2.5 py-1 rounded-lg text-slate-900 font-semibold hover:bg-white"
                               >
                                 {u.isVerified ? 'Unverify' : 'Verify'}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleUserStatus(u.id, { isSuspended: !u.isSuspended })}
-                                className="px-2.5 py-1 rounded bg-amber-50 text-amber-800 font-semibold"
+                                className="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 font-semibold hover:bg-amber-200"
                               >
                                 {u.isSuspended ? 'Unsuspend' : 'Suspend'}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleUserStatus(u.id, { isActive: !u.isActive })}
-                                className="px-2.5 py-1 rounded bg-red-50 text-red-700 font-semibold"
+                                className="px-2.5 py-1 rounded-lg bg-red-100 text-red-900 font-semibold hover:bg-red-200"
                               >
                                 {u.isActive ? 'Deactivate' : 'Activate'}
                               </button>
@@ -519,19 +519,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
           {/* 3. Vehicle & Company Verification */}
           {tab === 'vehicles' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-                <h2 className="font-display text-base font-bold text-slate-900">
+              <div className="glass-panel rounded-2xl p-5 space-y-4">
+                <h2 className="font-display text-base font-bold text-slate-950">
                   Transport Companies ({data?.companies?.length || 0})
                 </h2>
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-slate-900/10">
                   {data?.companies?.map((c: any) => (
                     <div key={c.id} className="py-3.5 flex items-start justify-between gap-3">
                       <div>
-                        <div className="text-sm font-semibold text-slate-900">{c.companyName}</div>
-                        <div className="text-xs text-slate-500 mt-0.5 font-mono">
+                        <div className="text-sm font-bold text-slate-950">{c.companyName}</div>
+                        <div className="text-xs text-slate-700 mt-0.5 font-mono">
                           {c.registrationNumber} · PAN {c.panNumber || 'N/A'} · {c.headquartersCity}
                         </div>
-                        <div className="text-xs mt-1 font-semibold capitalize text-slate-700">
+                        <div className="text-xs mt-1 font-semibold capitalize text-slate-800">
                           Status: {c.verificationStatus}
                         </div>
                       </div>
@@ -539,7 +539,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                         <button
                           type="button"
                           onClick={() => handleVerifyCompany(c.id, 'verified')}
-                          className="p-1.5 bg-emerald-700 text-white rounded-md hover:bg-emerald-800"
+                          className="p-1.5 bg-teal-700 text-white rounded-lg hover:bg-teal-800"
                           title="Verify Company"
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -547,7 +547,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                         <button
                           type="button"
                           onClick={() => handleVerifyCompany(c.id, 'rejected')}
-                          className="p-1.5 bg-red-600 text-white rounded-md hover:bg-red-700"
+                          className="p-1.5 bg-red-700 text-white rounded-lg hover:bg-red-800"
                           title="Reject Company"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -558,24 +558,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-                <h2 className="font-display text-base font-bold text-slate-900">
+              <div className="glass-panel rounded-2xl p-5 space-y-4">
+                <h2 className="font-display text-base font-bold text-slate-950">
                   Vehicle Registrations &amp; Documents ({data?.vehicles?.length || 0})
                 </h2>
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-slate-900/10">
                   {data?.vehicles?.map((v: any) => (
                     <div key={v.id} className="py-3.5 flex items-start justify-between gap-3">
                       <div>
-                        <div className="text-sm font-semibold text-slate-900">
+                        <div className="text-sm font-bold text-slate-950">
                           <span className="font-mono">{v.registrationNumber}</span> · {v.makeModel}
                         </div>
-                        <div className="text-xs text-slate-500 mt-0.5">
+                        <div className="text-xs text-slate-700 mt-0.5">
                           {v.companyName} · {v.vehicleType} · Max {v.maxCapacityKg.toLocaleString()} kg
                         </div>
-                        <div className="text-xs text-slate-500 mt-0.5 font-mono">
+                        <div className="text-xs text-slate-700 mt-0.5 font-mono">
                           Docs: {v.documents?.map((d: any) => `${d.docType} #${d.documentNumber} (${d.status})`).join(', ') || 'None submitted'}
                         </div>
-                        <div className="text-xs mt-1 font-semibold capitalize text-slate-700">
+                        <div className="text-xs mt-1 font-semibold capitalize text-slate-800">
                           Approval: {v.approvalStatus}
                         </div>
                       </div>
@@ -583,7 +583,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                         <button
                           type="button"
                           onClick={() => handleApproveVehicle(v.id, 'approved')}
-                          className="p-1.5 bg-emerald-700 text-white rounded-md hover:bg-emerald-800"
+                          className="p-1.5 bg-teal-700 text-white rounded-lg hover:bg-teal-800"
                           title="Approve Vehicle"
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -591,7 +591,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                         <button
                           type="button"
                           onClick={() => handleApproveVehicle(v.id, 'rejected')}
-                          className="p-1.5 bg-red-600 text-white rounded-md hover:bg-red-700"
+                          className="p-1.5 bg-red-700 text-white rounded-lg hover:bg-red-800"
                           title="Reject Vehicle"
                         >
                           <X className="w-3.5 h-3.5" />
@@ -608,27 +608,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
           {tab === 'cargo' && (
             <div className="space-y-4">
               {data?.cargoRequests?.map((c: any) => (
-                <div key={c.id} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div key={c.id} className="glass-panel rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-slate-700 font-medium">
                       <span>{c.customerName}</span>
                       <span aria-hidden="true"> · </span>
-                      <span className="font-mono">{c.weightKg.toLocaleString()} kg</span>
+                      <span className="font-mono font-semibold">{c.weightKg.toLocaleString()} kg</span>
                       <span aria-hidden="true"> · </span>
-                      <span className="font-semibold uppercase text-slate-800">{c.status}</span>
+                      <span className="font-bold uppercase text-slate-950">{c.status}</span>
                       {c.reportsCount > 0 && (
                         <>
                           <span aria-hidden="true"> · </span>
-                          <span className="text-red-700 font-semibold">{c.reportsCount} open report(s)</span>
+                          <span className="text-red-800 font-bold">{c.reportsCount} open report(s)</span>
                         </>
                       )}
                     </div>
-                    <h3 className="font-display font-bold text-slate-900 text-base mt-1">{c.title}</h3>
-                    <div className="text-xs text-slate-600 mt-0.5">
+                    <h3 className="font-display font-bold text-slate-950 text-base mt-1">{c.title}</h3>
+                    <div className="text-xs text-slate-700 mt-0.5">
                       {c.pickupCity} → {c.deliveryCity} · Budget {formatNpr(c.budgetNpr)}
                     </div>
                     {c.moderationNotes && (
-                      <div className="text-xs text-red-700 mt-1">Moderation: {c.moderationNotes}</div>
+                      <div className="text-xs text-red-800 font-semibold mt-1">Moderation: {c.moderationNotes}</div>
                     )}
                   </div>
 
@@ -638,13 +638,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                       placeholder="Moderation note..."
                       value={cargoModerationNoteMap[c.id] || ''}
                       onChange={(e) => setCargoModerationNoteMap({ ...cargoModerationNoteMap, [c.id]: e.target.value })}
-                      className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+                      className="glass-input px-3 py-1.5 rounded-xl text-xs"
                     />
                     {c.status !== 'removed' ? (
                       <button
                         type="button"
                         onClick={() => handleModerateCargo(c.id, 'remove')}
-                        className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg inline-flex items-center gap-1"
+                        className="px-3 py-1.5 bg-red-700 hover:bg-red-800 text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         <span>Remove Listing</span>
@@ -653,7 +653,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                       <button
                         type="button"
                         onClick={() => handleModerateCargo(c.id, 'restore')}
-                        className="px-3 py-1.5 bg-emerald-700 text-white text-xs font-semibold rounded-lg"
+                        className="px-3 py-1.5 bg-teal-700 text-white text-xs font-semibold rounded-xl"
                       >
                         Restore Listing
                       </button>
@@ -668,13 +668,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
           {tab === 'bookings' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-base font-bold text-slate-900">
+                <h2 className="font-display text-base font-bold text-slate-950">
                   Platform Bookings ({filteredBookings.length})
                 </h2>
                 <select
                   value={bookingStatusFilter}
                   onChange={(e) => setBookingStatusFilter(e.target.value)}
-                  className="px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
+                  className="glass-input px-3 py-1.5 rounded-xl text-xs"
                 >
                   <option value="all">All Statuses</option>
                   {['pending', 'negotiating', 'confirmed', 'pickup_scheduled', 'picked_up', 'in_transit', 'delivered', 'completed', 'cancelled', 'disputed'].map((s) => (
@@ -684,32 +684,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                   ))}
                 </select>
               </div>
-              <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
+              <div className="glass-panel rounded-2xl overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <thead className="glass-panel-subtle border-x-0 border-t-0 text-slate-800">
                     <tr>
-                      <th className="py-3 px-4 font-semibold">Code</th>
-                      <th className="py-3 px-4 font-semibold">Cargo &amp; Parties</th>
-                      <th className="py-3 px-4 font-semibold">Vehicle</th>
-                      <th className="py-3 px-4 font-semibold">Weight</th>
-                      <th className="py-3 px-4 font-semibold">Agreed NPR</th>
-                      <th className="py-3 px-4 font-semibold">Status</th>
+                      <th className="py-3 px-4 font-bold">Code</th>
+                      <th className="py-3 px-4 font-bold">Cargo &amp; Parties</th>
+                      <th className="py-3 px-4 font-bold">Vehicle</th>
+                      <th className="py-3 px-4 font-bold">Weight</th>
+                      <th className="py-3 px-4 font-bold">Agreed NPR</th>
+                      <th className="py-3 px-4 font-bold">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-900/10">
                     {filteredBookings.map((b: any) => (
-                      <tr key={b.id} className="hover:bg-slate-50">
-                        <td className="py-3 px-4 font-mono font-semibold text-slate-900">{b.bookingCode}</td>
+                      <tr key={b.id} className="hover:bg-white/60 transition-colors">
+                        <td className="py-3 px-4 font-mono font-bold text-slate-950">{b.bookingCode}</td>
                         <td className="py-3 px-4">
-                          <div className="font-semibold text-slate-900">{b.cargoTitle}</div>
-                          <div className="text-slate-500">
+                          <div className="font-bold text-slate-950">{b.cargoTitle}</div>
+                          <div className="text-slate-700">
                             {b.customerName} ↔ {b.operatorName}
                           </div>
                         </td>
-                        <td className="py-3 px-4 font-mono">{b.vehicleReg}</td>
-                        <td className="py-3 px-4 font-mono tabular-nums">{b.bookedWeightKg.toLocaleString()} kg</td>
-                        <td className="py-3 px-4 font-mono tabular-nums">{formatNpr(b.agreedPriceNpr)}</td>
-                        <td className="py-3 px-4 capitalize font-medium text-slate-800">
+                        <td className="py-3 px-4 font-mono text-slate-800">{b.vehicleReg}</td>
+                        <td className="py-3 px-4 font-mono tabular-nums text-slate-900">{b.bookedWeightKg.toLocaleString()} kg</td>
+                        <td className="py-3 px-4 font-mono font-semibold tabular-nums text-slate-950">{formatNpr(b.agreedPriceNpr)}</td>
+                        <td className="py-3 px-4 capitalize font-semibold text-slate-900">
                           {String(b.status).replace('_', ' ')}
                         </td>
                       </tr>
@@ -724,35 +724,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
           {tab === 'shipments' && (
             <div className="space-y-4">
               {data?.shipments?.map((s: any) => (
-                <div key={s.id} className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div key={s.id} className="glass-panel rounded-2xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
                   <div>
-                    <div className="text-xs text-slate-500">
-                      <span className="font-mono font-bold text-slate-900">{s.trackingNumber}</span>
+                    <div className="text-xs text-slate-700 font-medium">
+                      <span className="font-mono font-bold text-slate-950">{s.trackingNumber}</span>
                       <span aria-hidden="true"> · </span>
                       <span className="font-mono">{s.vehicleRegistration}</span>
                       <span aria-hidden="true"> · </span>
-                      <span className="capitalize font-semibold text-emerald-700">{s.currentStatus.replace('_', ' ')}</span>
+                      <span className="capitalize font-bold text-teal-800">{s.currentStatus.replace('_', ' ')}</span>
                       {s.isPotentiallyDelayed && (
                         <>
                           <span aria-hidden="true"> · </span>
-                          <span className="text-red-700 font-semibold">Delayed / Attention</span>
+                          <span className="text-red-800 font-bold">Delayed / Attention</span>
                         </>
                       )}
                     </div>
-                    <div className="font-display font-bold text-slate-900 mt-1">
+                    <div className="font-display font-bold text-slate-950 mt-1">
                       {s.cargoTitle} ({s.pickupCity} → {s.deliveryCity})
                     </div>
-                    <div className="text-xs text-slate-600 mt-0.5">
+                    <div className="text-xs text-slate-700 mt-0.5">
                       Last Check-In: <strong>{s.lastReportedCity}</strong> ({s.locationSource === 'gps_hardware' ? 'GPS' : 'Manual Driver Report'}) · ETA {s.estimatedDeliveryAt}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => handleToggleShipmentDelay(s.id, !s.isDelayed)}
-                    className={`px-3.5 py-2 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5 shrink-0 ${
+                    className={`px-3.5 py-2 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 shrink-0 ${
                       s.isDelayed
-                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                        ? 'bg-emerald-100 text-emerald-950 border border-emerald-300'
+                        : 'bg-amber-100 text-amber-950 border border-amber-300'
                     }`}
                   >
                     <AlertTriangle className="w-3.5 h-3.5" />
@@ -761,7 +761,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                 </div>
               ))}
               {(!data?.shipments || data.shipments.length === 0) && (
-                <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-sm text-slate-500">
+                <div className="glass-panel rounded-2xl p-10 text-center text-sm font-medium text-slate-700">
                   No active shipments recorded yet.
                 </div>
               )}
@@ -772,17 +772,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
           {tab === 'reports' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div className="space-y-4">
-                <h2 className="font-display text-base font-bold text-slate-900">
+                <h2 className="font-display text-base font-bold text-slate-950">
                   Booking Disputes ({data?.disputes?.length || 0})
                 </h2>
                 {data?.disputes?.map((d: any) => (
-                  <div key={d.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+                  <div key={d.id} className="glass-panel rounded-2xl p-5 space-y-3">
                     <div>
-                      <div className="text-xs font-mono text-slate-500">
+                      <div className="text-xs font-mono text-slate-700">
                         Booking #{d.bookingId} · Status: {d.status}
                       </div>
-                      <h3 className="font-display font-bold text-slate-900 text-sm mt-0.5">{d.reason}</h3>
-                      <p className="text-xs text-slate-600 mt-1">{d.description}</p>
+                      <h3 className="font-display font-bold text-slate-950 text-sm mt-0.5">{d.reason}</h3>
+                      <p className="text-xs text-slate-700 mt-1">{d.description}</p>
                     </div>
                     {d.status !== 'resolved' ? (
                       <div className="flex flex-wrap gap-2 pt-2">
@@ -791,18 +791,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                           placeholder="Resolution notes..."
                           value={resolutionMap[d.id] || ''}
                           onChange={(e) => setResolutionMap({ ...resolutionMap, [d.id]: e.target.value })}
-                          className="flex-1 min-w-[160px] px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+                          className="glass-input flex-1 min-w-[160px] px-3 py-1.5 rounded-xl text-xs"
                         />
                         <button
                           type="button"
                           onClick={() => handleResolveDispute(d.id)}
-                          className="px-3.5 py-1.5 bg-emerald-700 text-white text-xs font-semibold rounded-lg"
+                          className="px-3.5 py-1.5 bg-teal-700 text-white text-xs font-semibold rounded-xl"
                         >
                           Resolve
                         </button>
                       </div>
                     ) : (
-                      <div className="text-xs text-emerald-700 font-medium">
+                      <div className="text-xs text-teal-800 font-semibold">
                         Resolution: {d.resolutionNotes}
                       </div>
                     )}
@@ -811,23 +811,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
               </div>
 
               <div className="space-y-4">
-                <h2 className="font-display text-base font-bold text-slate-900">
+                <h2 className="font-display text-base font-bold text-slate-950">
                   Reported Accounts &amp; Listings ({data?.reports?.length || 0})
                 </h2>
                 {data?.reports?.map((r: any) => (
-                  <div key={r.id} className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
+                  <div key={r.id} className="glass-panel rounded-2xl p-5 space-y-3">
                     <div>
-                      <div className="text-xs text-slate-500">
-                        <span className="uppercase font-semibold">{r.targetType}</span>
+                      <div className="text-xs text-slate-700 font-medium">
+                        <span className="uppercase font-bold">{r.targetType}</span>
                         <span aria-hidden="true"> · </span>
                         <span>Reported by {r.reporterName}</span>
                         <span aria-hidden="true"> · </span>
-                        <span className="capitalize font-semibold">{r.status}</span>
+                        <span className="capitalize font-bold">{r.status}</span>
                       </div>
-                      <h3 className="font-display font-bold text-slate-900 text-sm mt-0.5">{r.reason}</h3>
-                      <p className="text-xs text-slate-600 mt-1">{r.details}</p>
+                      <h3 className="font-display font-bold text-slate-950 text-sm mt-0.5">{r.reason}</h3>
+                      <p className="text-xs text-slate-700 mt-1">{r.details}</p>
                       {r.cargoTitle && (
-                        <div className="text-xs text-slate-500 mt-1">Cargo: {r.cargoTitle}</div>
+                        <div className="text-xs text-slate-700 mt-1">Cargo: {r.cargoTitle}</div>
                       )}
                     </div>
                     {r.status === 'open' || r.status === 'investigating' ? (
@@ -837,34 +837,34 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                           placeholder="Investigation notes..."
                           value={reportNotesMap[r.id] || ''}
                           onChange={(e) => setReportNotesMap({ ...reportNotesMap, [r.id]: e.target.value })}
-                          className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+                          className="glass-input w-full px-3 py-1.5 rounded-xl text-xs"
                         />
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
                             onClick={() => handleResolveReport(r.id, 'investigating')}
-                            className="px-3 py-1.5 bg-slate-900 text-white text-xs font-semibold rounded-lg"
+                            className="px-3 py-1.5 bg-slate-950 text-white text-xs font-semibold rounded-xl"
                           >
                             Investigate
                           </button>
                           <button
                             type="button"
                             onClick={() => handleResolveReport(r.id, 'resolved')}
-                            className="px-3 py-1.5 bg-emerald-700 text-white text-xs font-semibold rounded-lg"
+                            className="px-3 py-1.5 bg-teal-700 text-white text-xs font-semibold rounded-xl"
                           >
                             Resolve
                           </button>
                           <button
                             type="button"
                             onClick={() => handleResolveReport(r.id, 'dismissed')}
-                            className="px-3 py-1.5 border border-slate-300 text-slate-700 text-xs font-semibold rounded-lg"
+                            className="glass-input px-3 py-1.5 text-slate-800 text-xs font-semibold rounded-xl"
                           >
                             Dismiss
                           </button>
                         </div>
                       </div>
                     ) : (
-                      <div className="text-xs text-emerald-700 font-medium">Notes: {r.adminNotes}</div>
+                      <div className="text-xs text-teal-800 font-semibold">Notes: {r.adminNotes}</div>
                     )}
                   </div>
                 ))}
@@ -875,8 +875,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
           {/* 8. Analytics */}
           {tab === 'analytics' && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-                <h2 className="font-display text-base font-bold text-slate-900">Popular Dobato Corridors</h2>
+              <div className="glass-panel rounded-2xl p-6 space-y-4">
+                <h2 className="font-display text-base font-bold text-slate-950">Popular Dobato Corridors</h2>
                 <div className="space-y-3">
                   {(data?.analytics?.popularRoutes || []).map((r: any) => {
                     const max = Math.max(
@@ -887,13 +887,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                     return (
                       <div key={r.route} className="space-y-1">
                         <div className="flex justify-between text-xs">
-                          <span className="font-semibold text-slate-800">{r.route}</span>
-                          <span className="font-mono text-slate-600 tabular-nums">
+                          <span className="font-bold text-slate-950">{r.route}</span>
+                          <span className="font-mono text-slate-700 tabular-nums">
                             {r.trips} trips · {r.bookings} bookings · {r.capacityKg.toLocaleString()} kg open
                           </span>
                         </div>
-                        <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                          <div className="h-full bg-emerald-700" style={{ width: `${pct}%` }} />
+                        <div className="w-full h-2 bg-slate-900/10 rounded-full overflow-hidden">
+                          <div className="h-full bg-teal-700" style={{ width: `${pct}%` }} />
                         </div>
                       </div>
                     );
@@ -901,14 +901,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-6">
+              <div className="glass-panel rounded-2xl p-6 space-y-6">
                 <div>
-                  <h2 className="font-display text-base font-bold text-slate-900">Most Active Nepal Hubs</h2>
+                  <h2 className="font-display text-base font-bold text-slate-950">Most Active Nepal Hubs</h2>
                   <div className="mt-4 space-y-2.5">
                     {(data?.analytics?.activeLocations || []).map((loc: any) => (
-                      <div key={loc.city} className="flex items-center justify-between text-xs border-b border-slate-100 pb-2">
-                        <span className="font-medium text-slate-800">{loc.city}</span>
-                        <span className="font-mono font-bold text-slate-900 tabular-nums">
+                      <div key={loc.city} className="flex items-center justify-between text-xs border-b border-slate-900/10 pb-2">
+                        <span className="font-semibold text-slate-900">{loc.city}</span>
+                        <span className="font-mono font-bold text-slate-950 tabular-nums">
                           {loc.activityCount} listings/routes
                         </span>
                       </div>
@@ -916,16 +916,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-slate-200 grid grid-cols-2 gap-4">
+                <div className="pt-4 border-t border-slate-900/10 grid grid-cols-2 gap-4">
                   <div>
-                    <div className="text-xs text-slate-500">Fleet Capacity Utilization</div>
-                    <div className="font-mono text-2xl font-bold text-emerald-700 tabular-nums mt-1">
+                    <div className="text-xs font-semibold text-slate-700">Fleet Capacity Utilization</div>
+                    <div className="font-mono text-2xl font-bold text-teal-800 tabular-nums mt-1">
                       {data?.analytics?.vehicleUtilizationPct ?? 0}%
                     </div>
                   </div>
                   <div>
-                    <div className="text-xs text-slate-500">Platform Fee Ledger (5%)</div>
-                    <div className="font-mono text-2xl font-bold text-slate-900 tabular-nums mt-1">
+                    <div className="text-xs font-semibold text-slate-700">Platform Fee Ledger (5%)</div>
+                    <div className="font-mono text-2xl font-bold text-slate-950 tabular-nums mt-1">
                       {formatNpr(data?.analytics?.platformFeesNpr ?? 0)}
                     </div>
                   </div>
@@ -939,19 +939,19 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               <form
                 onSubmit={handleSendAnnouncement}
-                className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+                className="lg:col-span-5 glass-panel rounded-2xl p-6 space-y-4"
               >
-                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700">
+                <div className="flex items-center gap-2 text-xs font-semibold text-teal-800">
                   <Bell className="w-4 h-4" />
                   <span>Platform Broadcast Alert</span>
                 </div>
-                <h2 className="font-display text-lg font-bold text-slate-900">Send Announcement</h2>
+                <h2 className="font-display text-lg font-bold text-slate-950">Send Announcement</h2>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Target Audience</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Target Audience</label>
                   <select
                     value={annAudience}
                     onChange={(e) => setAnnAudience(e.target.value as any)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
                   >
                     <option value="all">All Active Users</option>
                     <option value="customer">Cargo Owners &amp; Farmers</option>
@@ -961,11 +961,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                 </div>
                 {annAudience === 'single' && (
                   <div>
-                    <label className="block text-xs font-medium text-slate-600 mb-1">Select User</label>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Select User</label>
                     <select
                       value={annTargetUserId}
                       onChange={(e) => setAnnTargetUserId(Number(e.target.value))}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                      className="glass-input w-full px-3 py-2 rounded-xl text-sm"
                     >
                       <option value={0}>Choose recipient...</option>
                       {(data?.users || []).map((u: any) => (
@@ -977,53 +977,54 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
                   </div>
                 )}
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Title</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Title</label>
                   <input
                     type="text"
                     required
                     value={annTitle}
                     onChange={(e) => setAnnTitle(e.target.value)}
                     placeholder="e.g., Mugling-Narayangadh Night Maintenance Window"
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-600 mb-1">Message</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Message</label>
                   <textarea
                     rows={3}
                     required
                     value={annMessage}
                     onChange={(e) => setAnnMessage(e.target.value)}
                     placeholder="Important highway or platform update..."
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm"
+                    className="glass-input w-full px-3 py-2 rounded-xl text-sm"
                   />
                 </div>
-                <button
+                <motion.button
                   type="submit"
-                  className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold rounded-lg"
+                  whileTap={{ scale: 0.97 }}
+                  className="w-full py-2.5 bg-slate-950 hover:bg-slate-800 text-white text-xs font-semibold rounded-xl"
                 >
                   Send Notification Broadcast
-                </button>
+                </motion.button>
               </form>
 
-              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-                <h2 className="font-display text-base font-bold text-slate-900">
+              <div className="lg:col-span-7 glass-panel rounded-2xl p-6 space-y-4">
+                <h2 className="font-display text-base font-bold text-slate-950">
                   Sent Announcements ({data?.announcements?.length || 0})
                 </h2>
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-slate-900/10">
                   {(data?.announcements || []).map((a: any) => (
                     <div key={a.id} className="py-3">
                       <div className="flex justify-between text-xs">
-                        <span className="font-semibold text-slate-900">{a.title}</span>
-                        <span className="font-mono text-slate-400">
+                        <span className="font-bold text-slate-950">{a.title}</span>
+                        <span className="font-mono text-slate-600">
                           {a.audience} · {a.recipientsCount} users
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 mt-1">{a.message}</p>
+                      <p className="text-xs text-slate-700 mt-1">{a.message}</p>
                     </div>
                   ))}
                   {(!data?.announcements || data.announcements.length === 0) && (
-                    <p className="text-xs text-slate-500 py-6 text-center">No announcements broadcast yet.</p>
+                    <p className="text-xs text-slate-700 py-6 text-center">No announcements broadcast yet.</p>
                   )}
                 </div>
               </div>
@@ -1032,33 +1033,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onGlobalRefresh 
 
           {/* 10. Admin Roles and Permissions */}
           {tab === 'permissions' && (
-            <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-              <h2 className="font-display text-lg font-bold text-slate-900">
-                Access Control &amp; Admin Security Boundaries
-              </h2>
+            <div className="glass-panel rounded-2xl p-6 space-y-4">
+              <h2 className="font-display text-lg font-bold text-slate-950">Roles &amp; Permissions</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <div className="font-bold text-slate-900">Customer Role</div>
-                  <p className="text-slate-600">
-                    Can post cargo, view compatible vehicles, request bookings, negotiate prices, chat with booking operators, confirm delivery, and file disputes. Blocked from operator mutations and all admin endpoints.
+                <div className="glass-panel-subtle p-4 rounded-xl space-y-1">
+                  <div className="font-bold text-slate-950">Customer</div>
+                  <p className="text-slate-700">
+                    Post cargo, book return trucks, negotiate rates, chat, confirm delivery, and file disputes.
                   </p>
                 </div>
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
-                  <div className="font-bold text-slate-900">Transport Operator Role</div>
-                  <p className="text-slate-600">
-                    Can register company, upload vehicles/Bluebook documents, publish return routes, accept bookings atomically, update shipment progress, and chat with cargo owners. Cannot approve own vehicles or access other operators&apos; records.
+                <div className="glass-panel-subtle p-4 rounded-xl space-y-1">
+                  <div className="font-bold text-slate-950">Transport Operator</div>
+                  <p className="text-slate-700">
+                    Manage company/fleet docs, publish return routes, accept bookings, and log driver check-ins.
                   </p>
                 </div>
-                <div className="p-4 rounded-xl bg-slate-900 text-white space-y-1.5">
-                  <div className="font-bold text-emerald-400">Administrator Role (Dual Gate)</div>
-                  <p className="text-slate-300">
-                    Requires both authorized Admin account identity and separate scrypt-verified Admin Console passcode session (X-Admin-Session). Normal users cannot escalate to admin or access any /api/admin/* route.
+                <div className="glass-dark text-white p-4 rounded-xl space-y-1">
+                  <div className="font-bold text-teal-300">Administrator</div>
+                  <p className="text-slate-200">
+                    Dual-authenticated access to verify fleets, moderate cargo, resolve disputes, and manage users.
                   </p>
                 </div>
               </div>
             </div>
           )}
-        </>
+        </GlassViewTransition>
       )}
     </div>
   );
