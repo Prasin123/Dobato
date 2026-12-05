@@ -1,0 +1,6 @@
+{
+  "name": "Backhaul",
+  "description": "Nepal's shared-capacity freight marketplace turning empty return journeys into income-generating logistics opportunities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
